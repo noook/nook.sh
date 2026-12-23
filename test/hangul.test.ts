@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { KOREAN_ROWS, composeHangul, splitJamo } from '../app/utils/hangul.ts'
+
+/** Types one keystroke per character and returns the text. */
+const type = (keys: string) => composeHangul([...keys]).map(b => b.char).join('')
+
+const cases = (table: Record<string, string>) => {
+  for (const [keys, text] of Object.entries(table)) {
+    it(`${keys} → ${text}`, () => assert.equal(type(keys), text))
+  }
+}
+
+describe('syllables', () => {
+  cases({ ㄱ: 'ㄱ', ㄱㅏ: '가', ㅎㅏㄴ: '한', ㅎㅏㄴㄱㅡㄹ: '한글', ㅏ: 'ㅏ', ㄱㄴ: 'ㄱㄴ' })
+  cases({ 'ㅎㅏㄴ ㄱㅡㄹ': '한 글', 'ㄱ ㅏ': 'ㄱ ㅏ' })
+})
+
+describe('double consonants', () => {
+  cases({ ㄲㅏ: '까', ㅃㅏㅇ: '빵', ㅇㅣㅆ: '있', ㅂㅏㄲ: '밖' })
+  // Two presses are two consonants: doubles are typed with shift.
+  cases({ ㄱㄱㅏ: 'ㄱ가', ㄱㅏㄱㄱ: '각ㄱ' })
+  // ㄸ ㅃ ㅉ can't end a syllable.
+  cases({ ㄱㅏㄸ: '가ㄸ', ㄱㅏㅃ: '가ㅃ', ㄱㅏㅉ: '가ㅉ' })
+})
+
+describe('compound vowels', () => {
+  cases({ ㄱㅗㅏ: '과', ㅇㅗㅐ: '왜', ㅇㅗㅣ: '외', ㅇㅜㅓ: '워', ㅇㅜㅔ: '웨', ㅇㅜㅣ: '위', ㅇㅡㅣ: '의' })
+  cases({ ㅗㅏ: 'ㅘ', ㄱㅏㅗ: '가ㅗ', ㄱㅗㅏㅣ: '과ㅣ' })
+})
+
+describe('compound finals', () => {
+  cases({
+    ㄴㅓㄱㅅ: '넋', ㅇㅏㄴㅈ: '앉', ㅁㅏㄴㅎ: '많', ㄷㅏㄹㄱ: '닭', ㅅㅏㄹㅁ: '삶', ㅇㅕㄹㅂ: '엷',
+    ㅇㅗㄹㅅ: '옰', ㅎㅏㄹㅌ: '핥', ㅇㅡㄹㅍ: '읊', ㅇㅣㄹㅎ: '잃', ㅇㅓㅂㅅ: '없',
+  })
+  cases({ ㄷㅏㄹㄱㅅ: '닭ㅅ', ㄱㅏㄱㄴ: '각ㄴ' })
+})
+
+describe('a final moves to the next syllable when a vowel follows', () => {
+  cases({ ㅇㅏㄴㅏ: '아나', ㅎㅏㄴㅡㄹ: '하늘', ㅇㅣㅆㅓ: '이써', ㄱㅏㅇㅗㅏ: '가와' })
+  // Only the second half of a compound final moves.
+  cases({ ㄷㅏㄹㄱㅏ: '달가', ㅇㅓㅂㅅㅓ: '업서', ㅇㅏㄴㅈㅏ: '안자' })
+})
+
+describe('backspace removes one jamo at a time', () => {
+  const steps = (keys: string) => [...keys].map((_, i) => type(keys.slice(0, keys.length - i - 1)))
+
+  it('walks back through a compound final', () => {
+    assert.deepEqual(steps('ㄷㅏㄹㄱ'), ['달', '다', 'ㄷ', ''])
+  })
+  it('walks back through a compound vowel', () => {
+    assert.deepEqual(steps('ㄱㅗㅏㄴ'), ['과', '고', 'ㄱ', ''])
+  })
+  it('gives a moved final back to the syllable it left', () => {
+    assert.deepEqual(steps('ㅇㅏㄴㅏ'), ['안', '아', 'ㅇ', ''])
+  })
+})
+
+describe('blocks', () => {
+  it('exposes the parts of each syllable', () => {
+    assert.deepEqual(composeHangul([...'ㄷㅏㄹㄱ']), [{ lead: 'ㄷ', vowel: 'ㅏ', tail: 'ㄺ', char: '닭' }])
+  })
+  it('splits compounds back into keys', () => {
+    assert.deepEqual(['ㅘ', 'ㄺ', 'ㄲ'].map(splitJamo), [['ㅗ', 'ㅏ'], ['ㄹ', 'ㄱ'], ['ㄲ']])
+  })
+})
+
+describe('standard Korean layout', () => {
+  const keys = KOREAN_ROWS.flat()
+  const at = (letters: string) => [...letters].map(l => keys.find(k => k.latin === l))
+
+  it('covers the 26 letters once', () => {
+    assert.equal(new Set(keys.map(k => k.code)).size, 26)
+  })
+  it('puts jamo on the right physical keys', () => {
+    assert.deepEqual(at('QKMB').map(k => k?.jamo), ['ㅂ', 'ㅏ', 'ㅡ', 'ㅠ'])
+    assert.deepEqual(at('QWERTOP').map(k => k?.shifted), ['ㅃ', 'ㅉ', 'ㄸ', 'ㄲ', 'ㅆ', 'ㅒ', 'ㅖ'])
+  })
+})
