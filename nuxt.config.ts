@@ -137,6 +137,10 @@ export default defineNuxtConfig({
   // see node_modules/@nuxt/content/dist/module.mjs setupNitro().
   nitro: {
     preset: 'cloudflare-module',
+    // Write .output/server/wrangler.json, with the ASSETS binding and
+    // nodejs_compat. Nitro only does this by itself inside Workers Builds;
+    // without it a local `wrangler dev` cannot read the content dumps.
+    cloudflare: { deployConfig: true, nodeCompat: true },
   },
 
   vite: {
