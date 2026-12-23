@@ -59,7 +59,10 @@ const enlarged = ref<LightboxImage | null>(null)
 </script>
 
 <template>
-  <article class="max-w-3xl mx-auto">
+  <article
+    v-if="project"
+    class="max-w-3xl mx-auto"
+  >
     <!-- Back button -->
     <NuxtLink
       to="/projects"
@@ -123,7 +126,7 @@ const enlarged = ref<LightboxImage | null>(null)
 
     <!-- Versions, oldest first -->
     <section
-      v-if="project.versions.length"
+      v-if="project.versions?.length"
       class="mb-14"
     >
       <h2 class="mb-6 flex items-center gap-2 font-mono text-sm text-dimmed">

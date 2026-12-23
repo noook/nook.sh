@@ -98,13 +98,10 @@ function titleTransitionName(path: string) {
                   class="size-10 text-dimmed"
                 />
               </div>
-              <UBadge
-                :color="project.type === 'code' ? 'blue' : 'green'"
-                variant="subtle"
-                class="absolute top-3 right-3"
-              >
+              <!-- No colour: a UBadge always gets one, and this one has none. -->
+              <span class="absolute top-3 right-3 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium">
                 {{ project.type === 'code' ? 'Code' : 'IRL' }}
-              </UBadge>
+              </span>
             </div>
           </template>
 

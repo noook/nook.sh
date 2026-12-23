@@ -44,18 +44,20 @@ function onTouchStart(e: TouchEvent) {
 function onTouchEnd(e: TouchEvent) {
   if (gesture.value && e.touches.length === 0) gestureEnd = setTimeout(() => (gesture.value = false), 400)
 }
-watch(open, (isOpen) => {
-  if (!import.meta.client) return
-  const method = isOpen ? 'addEventListener' : 'removeEventListener'
-  window[method]('touchstart', onTouchStart, { capture: true, passive: true })
-  window[method]('touchend', onTouchEnd, { capture: true, passive: true })
-  window[method]('touchcancel', onTouchEnd, { capture: true, passive: true })
-})
-onBeforeUnmount(() => {
-  if (!import.meta.client) return
+function removeTouchListeners() {
   window.removeEventListener('touchstart', onTouchStart, { capture: true })
   window.removeEventListener('touchend', onTouchEnd, { capture: true })
   window.removeEventListener('touchcancel', onTouchEnd, { capture: true })
+}
+watch(open, (isOpen) => {
+  if (!import.meta.client) return
+  if (!isOpen) return removeTouchListeners()
+  window.addEventListener('touchstart', onTouchStart, { capture: true, passive: true })
+  window.addEventListener('touchend', onTouchEnd, { capture: true, passive: true })
+  window.addEventListener('touchcancel', onTouchEnd, { capture: true, passive: true })
+})
+onBeforeUnmount(() => {
+  if (import.meta.client) removeTouchListeners()
 })
 const zoomedIn = () => import.meta.client && (window.visualViewport?.scale ?? 1) > 1.01
 const mayClose = () => !gesture.value && !zoomedIn()

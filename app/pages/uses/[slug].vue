@@ -31,8 +31,8 @@ const next = computed(() => {
 
 // Every period a switch set spent in this board, newest first.
 const switchHistory = computed(() => (switches.value ?? []).flatMap(s =>
-  s.history.flatMap((h, i) => h.to === slug.value
-    ? [{ name: s.name, type: s.type, photo: s.photo, from: h.at, until: s.history[i + 1]?.at ?? null }]
+  (s.history ?? []).flatMap((h, i) => h.to === slug.value
+    ? [{ name: s.name, type: s.type, photo: s.photo, from: h.at, until: s.history?.[i + 1]?.at ?? null }]
     : []),
 ).sort((a, b) => b.from.localeCompare(a.from)))
 
@@ -59,7 +59,7 @@ const enlarged = ref<LightboxImage | null>(null)
 // fast connection), and on hover, focus or touch of a photo otherwise.
 onMounted(() => {
   watch(board, (b) => {
-    if (b) preloadImagesWhenIdle([b.photo?.full, ...b.photos.map(p => p.full)])
+    if (b) preloadImagesWhenIdle([b.photo?.full, ...(b.photos ?? []).map(p => p.full)])
   }, { immediate: true })
 })
 </script>
@@ -172,16 +172,16 @@ onMounted(() => {
         {{ board.keycaps.title }}
       </h2>
       <p class="max-w-2xl text-muted">
-        {{ board.keycaps.text }} All {{ board.keycaps.legends.length }} of them, tap one.
+        {{ board.keycaps.text }} All {{ board.keycaps.legends?.length }} of them, tap one.
       </p>
       <div class="rounded-lg bg-elevated p-4">
-        <UsesHangulLegends :legends="board.keycaps.legends" />
+        <UsesHangulLegends :legends="board.keycaps.legends ?? []" />
       </div>
     </section>
 
     <!-- More photos -->
     <section
-      v-if="board.photos.length"
+      v-if="board.photos?.length"
       class="grid grid-cols-1 gap-4 sm:grid-cols-2"
     >
       <button
@@ -284,7 +284,7 @@ onMounted(() => {
           No switch swaps recorded: it still runs the switches it came with.
         </p>
         <ul
-          v-if="board.log.length"
+          v-if="board.log?.length"
           class="space-y-1 pt-2 font-mono text-xs text-muted"
         >
           <li
