@@ -49,11 +49,14 @@ function titleTransitionName(path: string) {
 <template>
   <div class="max-w-4xl mx-auto">
     <!-- Page Header -->
-    <div class="prose prose-lg dark:prose-invert max-w-none mb-12">
-      <ContentRenderer
-        v-if="page"
-        :value="page"
-      />
+    <h1 class="mb-8 text-4xl font-bold text-highlighted">
+      Projects
+    </h1>
+    <div
+      v-if="page"
+      class="prose prose-lg dark:prose-invert max-w-none mb-12"
+    >
+      <ContentRenderer :value="page" />
     </div>
 
     <!-- Projects Grid -->
