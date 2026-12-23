@@ -1,155 +1,55 @@
 <script setup lang="ts">
-import colors from 'tailwindcss/colors'
-import { omit } from '#ui/utils'
+import { THEME_STORAGE_KEY, type ThemePreset } from '~/utils/theme'
 
 const appConfig = useAppConfig()
-const colorMode = useColorMode()
+// The stored choice is only known in the browser: mark it after hydration.
+const mounted = useMounted()
+const current = computed(() => mounted.value ? appConfig.theme.preset : undefined)
 
-const neutralColors = ['slate', 'gray', 'zinc', 'neutral', 'stone'] as const
-const neutral = computed({
-  get() {
-    return appConfig.ui.colors.neutral
-  },
-  set(option) {
-    appConfig.ui.colors.neutral = option
-    window.localStorage.setItem('nuxt-ui-neutral', appConfig.ui.colors.neutral)
-  },
-})
+function select(preset: ThemePreset) {
+  appConfig.theme.preset = preset.name
+  appConfig.theme.blackAsPrimary = preset.primary === 'black'
+  appConfig.ui.colors.primary = preset.primary === 'black' ? 'zinc' : preset.primary
+  appConfig.ui.colors.neutral = preset.neutral
+  window.localStorage.setItem(THEME_STORAGE_KEY, preset.name)
+}
 
-const colorsToOmit: (keyof typeof colors)[] = ['inherit', 'current', 'transparent', 'black', 'white', ...neutralColors]
-const primaryColors = Object.keys(omit(colors, colorsToOmit))
-const primary = computed({
-  get() {
-    return appConfig.ui.colors.primary
-  },
-  set(option) {
-    appConfig.ui.colors.primary = option
-    window.localStorage.setItem('nuxt-ui-primary', appConfig.ui.colors.primary)
-    setBlackAsPrimary(false)
-  },
-})
+// Nuxt UI takes the name `neutral` for its own token, Tailwind's gray of
+// that name is `old-neutral` here.
+const shade = (color: string, step: number) => `var(--color-${color === 'neutral' ? 'old-neutral' : color}-${step})`
 
-const radiuses = [0, 0.125, 0.25, 0.375, 0.5]
-const radius = computed({
-  get() {
-    return appConfig.theme.radius
-  },
-  set(option) {
-    appConfig.theme.radius = option
-    window.localStorage.setItem('nuxt-ui-radius', String(appConfig.theme.radius))
-  },
-})
-
-const modes = [
-  { label: 'light', icon: appConfig.ui.icons.light },
-  { label: 'dark', icon: appConfig.ui.icons.dark },
-  { label: 'system', icon: appConfig.ui.icons.system },
-]
-const mode = computed({
-  get() {
-    return colorMode.value
-  },
-  set(option) {
-    colorMode.preference = option
-  },
-})
-
-function setBlackAsPrimary(value: boolean) {
-  appConfig.theme.blackAsPrimary = value
-  window.localStorage.setItem('nuxt-ui-black-as-primary', String(value))
+function swatch(preset: ThemePreset) {
+  const black = preset.primary === 'black'
+  return {
+    '--light': black ? 'black' : shade(preset.primary, 500),
+    '--dark': black ? 'white' : shade(preset.primary, 400),
+    '--side': shade(preset.neutral, 300),
+    '--side-dark': shade(preset.neutral, 700),
+  }
 }
 </script>
 
 <template>
-  <UPopover :ui="{ content: 'w-72 px-6 py-4 flex flex-col gap-4' }">
-    <template #default="{ open }">
-      <UButton
-        icon="i-lucide-swatch-book"
-        color="neutral"
-        :variant="open ? 'soft' : 'ghost'"
-        square
-        aria-label="Color picker"
-        :ui="{ leadingIcon: 'text-primary' }"
+  <div
+    role="group"
+    aria-label="Theme"
+    class="flex items-center"
+  >
+    <button
+      v-for="preset in appConfig.theme.presets"
+      :key="preset.name"
+      type="button"
+      :aria-label="preset.name"
+      :title="preset.name"
+      :aria-pressed="current === preset.name"
+      class="group grid size-9 cursor-pointer place-items-center"
+      @click="select(preset)"
+    >
+      <span
+        class="size-5 bg-[linear-gradient(135deg,var(--light)_62%,var(--side)_62%)] outline-offset-2 outline-(--ui-text-highlighted) group-hover:outline group-aria-pressed:outline-2 group-aria-pressed:outline-solid dark:bg-[linear-gradient(135deg,var(--dark)_62%,var(--side-dark)_62%)]"
+        :style="swatch(preset)"
       />
-    </template>
-
-    <template #content>
-      <fieldset>
-        <legend class="text-[11px] leading-none font-semibold mb-2">
-          Primary
-        </legend>
-
-        <div class="grid grid-cols-3 gap-1 -mx-2">
-          <ThemePickerButton
-            label="Black"
-            :selected="appConfig.theme.blackAsPrimary"
-            @click="setBlackAsPrimary(true)"
-          >
-            <template #leading>
-              <span class="inline-block w-2 h-2 rounded-full bg-black dark:bg-white" />
-            </template>
-          </ThemePickerButton>
-
-          <ThemePickerButton
-            v-for="color in primaryColors"
-            :key="color"
-            :label="color"
-            :chip="color"
-            :selected="!appConfig.theme.blackAsPrimary && primary === color"
-            @click="primary = color"
-          />
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend class="text-[11px] leading-none font-semibold mb-2">
-          Neutral
-        </legend>
-
-        <div class="grid grid-cols-3 gap-1 -mx-2">
-          <ThemePickerButton
-            v-for="color in neutralColors"
-            :key="color"
-            :label="color"
-            :chip="color === 'neutral' ? 'old-neutral' : color"
-            :selected="neutral === color"
-            @click="neutral = color"
-          />
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend class="text-[11px] leading-none font-semibold mb-2">
-          Radius
-        </legend>
-
-        <div class="grid grid-cols-5 gap-1 -mx-2">
-          <ThemePickerButton
-            v-for="r in radiuses"
-            :key="r"
-            :label="String(r)"
-            class="justify-center px-0"
-            :selected="radius === r"
-            @click="radius = r"
-          />
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend class="text-[11px] leading-none font-semibold mb-2">
-          Theme
-        </legend>
-
-        <div class="grid grid-cols-3 gap-1 -mx-2">
-          <ThemePickerButton
-            v-for="m in modes"
-            :key="m.label"
-            v-bind="m"
-            :selected="colorMode.preference === m.label"
-            @click="mode = m.label"
-          />
-        </div>
-      </fieldset>
-    </template>
-  </UPopover>
+    </button>
+    <span class="ml-1.5 min-w-14 text-highlighted">{{ current }}</span>
+  </div>
 </template>
