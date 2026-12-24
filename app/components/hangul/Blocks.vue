@@ -2,11 +2,15 @@
 // How one syllable block is built: each jamo sits in its place inside the
 // square, next to the assembled syllable. The keys are the standard Korean
 // layout, consonants apart from vowels: side by side, stacked on a phone.
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useHangulTyping } from '../../composables/useHangulTyping'
 import { KOREAN_ROWS, isVowel, splitJamo } from '../../utils/hangul'
 
-const { blocks, current, composing, shifted, held, jamoOf, press, space, remove, clear, toggleShift } = useHangulTyping()
+const { blocks, current, composing, shifted, held, jamoOf, press, space, remove, clear, toggleShift, demonstrate } = useHangulTyping()
+
+// For someone who reads no Korean: the page first types 한 by itself, which
+// shows which keys to press and where their letters go.
+onMounted(() => demonstrate(['KeyG', 'KeyK', 'KeyS']))
 
 // After a space, keep showing an empty block, ready for the next syllable.
 const lead = computed(() => current.value?.lead)
@@ -145,12 +149,15 @@ const key = 'min-w-0 cursor-pointer touch-manipulation select-none rounded-(--ui
             :key="k.code"
             type="button"
             class="relative h-11 text-2xl sm:h-[clamp(2.75rem,7svh,4.25rem)] sm:text-3xl"
-            :class="[key, half.vowel ? 'border-primary text-primary' : 'border-accented text-highlighted', held === k.code ? 'bg-accented' : 'bg-default active:bg-accented']"
+            :class="[key, half.vowel ? 'border-primary' : 'border-accented', held !== k.code && (half.vowel ? 'text-primary' : 'text-highlighted'), held === k.code ? 'bg-(--ui-primary) text-inverted' : 'bg-default active:bg-accented']"
             :aria-label="jamoOf(k)"
             @click="press(k)"
           >
             <span lang="ko">{{ jamoOf(k) }}</span>
-            <span class="absolute right-1 bottom-0.5 font-mono text-[0.625rem] leading-none text-muted">{{ k.latin }}</span>
+            <span
+              class="absolute right-1 bottom-0.5 font-mono text-[0.625rem] leading-none"
+              :class="held === k.code ? '' : 'text-muted'"
+            >{{ k.latin }}</span>
           </button>
         </div>
       </div>

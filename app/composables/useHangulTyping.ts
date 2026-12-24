@@ -28,11 +28,53 @@ export function useHangulTyping() {
     strokes.value = [...strokes.value, stroke]
     stickyShift.value = false
   }
-  const press = (key: HangulKey) => push(jamoOf(key))
-  const space = () => push(' ')
-  const remove = () => push(BACKSPACE)
-  const clear = () => strokes.value = []
-  const toggleShift = () => stickyShift.value = !stickyShift.value
+
+  // A demonstration types by itself until the visitor does anything, which
+  // wipes it and starts from an empty block.
+  let demo: ReturnType<typeof setTimeout>[] = []
+  function takeOver() {
+    if (!demo.length) return
+    demo.forEach(clearTimeout)
+    demo = []
+    held.value = undefined
+    strokes.value = []
+  }
+  /** Presses the keys one after the other, or shows the result at once if motion is unwanted. */
+  function demonstrate(codes: string[]) {
+    const keys = codes.map(code => KEYS.get(code)!)
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    demo = keys.flatMap((key, i) => {
+      const at = still ? 0 : 600 + i * 700
+      return [
+        setTimeout(() => {
+          push(key.jamo)
+          if (!still) held.value = key.code
+        }, at),
+        setTimeout(() => held.value = undefined, still ? 0 : at + 450),
+      ]
+    })
+  }
+
+  const press = (key: HangulKey) => {
+    takeOver()
+    push(jamoOf(key))
+  }
+  const space = () => {
+    takeOver()
+    push(' ')
+  }
+  const remove = () => {
+    takeOver()
+    push(BACKSPACE)
+  }
+  const clear = () => {
+    takeOver()
+    strokes.value = []
+  }
+  const toggleShift = () => {
+    takeOver()
+    stickyShift.value = !stickyShift.value
+  }
 
   function onKeydown(event: KeyboardEvent) {
     heldShift.value = event.shiftKey
@@ -64,10 +106,11 @@ export function useHangulTyping() {
     window.addEventListener('blur', release)
   })
   onUnmounted(() => {
+    demo.forEach(clearTimeout)
     window.removeEventListener('keydown', onKeydown)
     window.removeEventListener('keyup', onKeyup)
     window.removeEventListener('blur', release)
   })
 
-  return { blocks, current, composing, shifted, held, jamoOf, press, space, remove, clear, toggleShift }
+  return { blocks, current, composing, shifted, held, jamoOf, press, space, remove, clear, toggleShift, demonstrate }
 }
