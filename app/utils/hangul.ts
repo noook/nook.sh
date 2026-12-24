@@ -1,6 +1,11 @@
 // Turns a list of typed jamo into hangul syllables, like the standard
-// two-set (두벌식) input method. The keystrokes are the only state: the text is
-// always derived from them, so deleting is just dropping the last one.
+// two-set (두벌식) input method. The keystrokes, deletions included, are the
+// only state: the text is always derived from them.
+//
+// Deleting works like libhangul: only the syllable still being composed comes
+// apart jamo by jamo. A syllable that was left behind is ordinary text,
+// deleted whole and never reopened, so a consonant that moved to the next
+// syllable doesn't move back.
 
 export interface Block {
   lead?: string
@@ -77,9 +82,36 @@ function add(blocks: Block[], jamo: string): Block[] {
   return [...blocks, block({})]
 }
 
-export function composeHangul(strokes: readonly string[]): Block[] {
-  return strokes.reduce<Block[]>(add, [])
+/** The keystroke that deletes. */
+export const BACKSPACE = '\b'
+
+export interface Composition {
+  blocks: Block[]
+  /** The jamo typed into the last block while it can still change. */
+  open: string[]
 }
+
+function type({ blocks, open }: Composition, stroke: string): Composition {
+  if (stroke === BACKSPACE) {
+    const rest = open.slice(0, -1)
+    const before = blocks.slice(0, -1)
+    return { blocks: [...before, ...rest.reduce<Block[]>(add, [])], open: rest }
+  }
+  if (stroke === ' ') return { blocks: add(blocks, stroke), open: [] }
+
+  // Only an open syllable can change; after a deletion the last one is closed.
+  const next = open.length ? add(blocks, stroke) : [...blocks, ...add([], stroke)]
+  if (next.length === blocks.length) return { blocks: next, open: [...open, stroke] }
+  // A new syllable. It starts with this jamo, after a final that moved over.
+  const { lead } = next.at(-1)!
+  return { blocks: next, open: lead && lead !== stroke ? [lead, stroke] : [stroke] }
+}
+
+export function compose(strokes: readonly string[]): Composition {
+  return strokes.reduce<Composition>(type, { blocks: [], open: [] })
+}
+
+export const composeHangul = (strokes: readonly string[]): Block[] => compose(strokes).blocks
 
 export const isVowel = (jamo: string) => VOWELS.includes(jamo)
 

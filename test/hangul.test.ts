@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { KOREAN_ROWS, composeHangul, splitJamo } from '../app/utils/hangul.ts'
+import { BACKSPACE, KOREAN_ROWS, composeHangul, splitJamo } from '../app/utils/hangul.ts'
 
 /** Types one keystroke per character and returns the text. */
-const type = (keys: string) => composeHangul([...keys]).map(b => b.char).join('')
+const type = (keys: string) =>
+  composeHangul([...keys].map(k => k === '⌫' ? BACKSPACE : k)).map(b => b.char).join('')
 
 const cases = (table: Record<string, string>) => {
   for (const [keys, text] of Object.entries(table)) {
@@ -43,17 +44,33 @@ describe('a final moves to the next syllable when a vowel follows', () => {
   cases({ ㄷㅏㄹㄱㅏ: '달가', ㅇㅓㅂㅅㅓ: '업서', ㅇㅏㄴㅈㅏ: '안자' })
 })
 
-describe('backspace removes one jamo at a time', () => {
-  const steps = (keys: string) => [...keys].map((_, i) => type(keys.slice(0, keys.length - i - 1)))
+// ⌫ is the delete key. The expected texts are what libhangul 0.2.0 gives.
+describe('delete', () => {
+  /** The text after one delete, two, and so on until nothing is left. */
+  const steps = (keys: string) => {
+    const out: string[] = []
+    do out.push(type(keys + '⌫'.repeat(out.length + 1)))
+    while (out.at(-1))
+    return out
+  }
 
-  it('walks back through a compound final', () => {
+  it('takes the open syllable apart, one jamo at a time', () => {
     assert.deepEqual(steps('ㄷㅏㄹㄱ'), ['달', '다', 'ㄷ', ''])
-  })
-  it('walks back through a compound vowel', () => {
     assert.deepEqual(steps('ㄱㅗㅏㄴ'), ['과', '고', 'ㄱ', ''])
   })
-  it('gives a moved final back to the syllable it left', () => {
-    assert.deepEqual(steps('ㅇㅏㄴㅏ'), ['안', '아', 'ㅇ', ''])
+  it('leaves a moved final where it is', () => {
+    assert.deepEqual(steps('ㅇㅏㄴㅏ'), ['아ㄴ', '아', ''])
+    assert.deepEqual(steps('ㄷㅏㄹㄱㅏ'), ['달ㄱ', '달', ''])
+  })
+  it('removes a finished syllable whole', () => {
+    assert.deepEqual(steps('ㅎㅏㄴㄱㅡㄹ'), ['한그', '한ㄱ', '한', ''])
+  })
+  cases({
+    // A syllable reached by deleting is closed: nothing joins it.
+    'ㅇㅏㄴㅏ⌫⌫ㄴ': '아ㄴ', 'ㄱㅏ ⌫ㄴ': '가ㄴ',
+    // The one still open goes on composing.
+    'ㅇㅏㄴㅏ⌫ㅏ': '아나', 'ㄱㅏㄴ⌫ㅇ': '강',
+    '⌫⌫ㄱㅏ': '가',
   })
 })
 
