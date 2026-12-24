@@ -15,7 +15,7 @@ const fallback = presets.find(p => p.name === 'nook')!
 
 export default defineAppConfig({
   theme: {
-    radius: 0.25,
+    radius: 0.125,
     blackAsPrimary: false,
     presets,
     preset: fallback.name,
