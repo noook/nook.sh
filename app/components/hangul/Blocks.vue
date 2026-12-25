@@ -4,7 +4,7 @@
 // layout, consonants apart from vowels: side by side, stacked on a phone.
 import { computed, onMounted } from 'vue'
 import { useHangulTyping } from '../../composables/useHangulTyping'
-import { KOREAN_ROWS, isVowel, splitJamo } from '../../utils/hangul'
+import { KOREAN_ROWS, isVowel, readBlock, readKey, readLead, readTail, readVowel, splitJamo } from '../../utils/hangul'
 
 const { blocks, current, composing, shifted, held, jamoOf, press, space, remove, clear, toggleShift, demonstrate } = useHangulTyping()
 
@@ -48,6 +48,7 @@ const slotState = (filled: unknown, vowel = false) => {
   return vowel ? 'bg-elevated border-primary text-primary' : 'bg-elevated border-accented text-highlighted'
 }
 const label = 'absolute top-0.5 left-1 whitespace-nowrap font-mono text-[length:max(0.625rem,2.8cqw)] leading-snug tracking-tight text-muted'
+const sound = 'absolute right-1 bottom-0.5 font-mono text-[length:max(0.75rem,6cqw)] leading-none text-muted'
 const glyph = 'pt-2 text-[length:20cqw] leading-none'
 const key = 'min-w-0 cursor-pointer touch-manipulation select-none rounded-(--ui-radius) border leading-none focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-(--ui-primary)'
 </script>
@@ -88,6 +89,10 @@ const key = 'min-w-0 cursor-pointer touch-manipulation select-none rounded-(--ui
             lang="ko"
             :class="glyph"
           >{{ lead }}</span>
+          <span
+            v-if="lead"
+            :class="sound"
+          >{{ readLead(lead) }}</span>
         </div>
         <div
           v-for="(jamo, i) in vowels.length ? vowels : ['']"
@@ -100,6 +105,10 @@ const key = 'min-w-0 cursor-pointer touch-manipulation select-none rounded-(--ui
             lang="ko"
             :class="glyph"
           >{{ jamo }}</span>
+          <span
+            v-if="jamo && vowels.length === 1"
+            :class="sound"
+          >{{ readVowel(jamo) }}</span>
         </div>
         <div class="col-span-2 row-start-3 flex min-h-0 gap-1.5">
           <div
@@ -114,18 +123,26 @@ const key = 'min-w-0 cursor-pointer touch-manipulation select-none rounded-(--ui
               lang="ko"
               :class="glyph"
             >{{ jamo }}</span>
+            <span
+              v-if="jamo && tails.length === 1"
+              :class="sound"
+            >{{ readTail(jamo) }}</span>
           </div>
         </div>
       </div>
       <div
-        class="grid aspect-square min-w-0 place-items-center text-highlighted [container-type:size]"
-        lang="ko"
-        aria-hidden="true"
+        class="relative grid aspect-square min-w-0 place-items-center text-highlighted [container-type:size]"
       >
         <span
           data-syllable
-          class="text-[length:80cqw] leading-none"
+          lang="ko"
+          aria-hidden="true"
+          class="-translate-y-[7cqw] text-[length:72cqw] leading-none"
         >{{ current?.char }}</span>
+        <span
+          data-reading
+          class="absolute inset-x-0 bottom-0 text-center font-mono text-[length:max(1rem,13cqw)] leading-none text-primary"
+        >{{ current ? readBlock(current) : '' }}</span>
       </div>
     </div>
 
@@ -157,7 +174,7 @@ const key = 'min-w-0 cursor-pointer touch-manipulation select-none rounded-(--ui
             <span
               class="absolute right-1 bottom-0.5 font-mono text-[0.625rem] leading-none"
               :class="held === k.code ? '' : 'text-muted'"
-            >{{ k.latin }}</span>
+            >{{ readKey(jamoOf(k)) }}</span>
           </button>
         </div>
       </div>

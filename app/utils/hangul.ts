@@ -82,6 +82,31 @@ function add(blocks: Block[], jamo: string): Block[] {
   return [...blocks, block({})]
 }
 
+// How each jamo is read, in the official romanization (Revised Romanization of Korean). A consonant is read
+// differently before the vowel and after it: ㄹ is `r` in 라 and `l` in 알.
+const readings = (jamo: string[], latin: string) => Object.fromEntries(latin.split(' ').map((l, i) => [jamo[i], l]))
+const LEAD_READINGS = readings(LEADS, 'g kk n d tt r m b pp s ss - j jj ch k t p h')
+const VOWEL_READINGS = readings(VOWELS, 'a ae ya yae eo e yeo ye o wa wae oe yo u wo we wi yu eu ui i')
+const TAIL_READINGS = readings(TAILS.slice(1), 'k k k n n n t l k m l l l p l m p p t t ng t t k t p t')
+
+/** What a key says before anything is typed: both readings where they differ most. */
+export function readKey(jamo: string): string {
+  if (jamo === 'ㄹ') return 'r/l'
+  if (jamo === 'ㅇ') return 'ng'
+  return LEAD_READINGS[jamo] ?? VOWEL_READINGS[jamo] ?? ''
+}
+
+export const readLead = (jamo: string) => LEAD_READINGS[jamo] ?? ''
+export const readVowel = (jamo: string) => VOWEL_READINGS[jamo] ?? ''
+export const readTail = (jamo: string) => TAIL_READINGS[jamo] ?? ''
+
+/** One syllable on its own. In a word, neighbours can change the sound (한국어 is `hangugeo`), so words aren't read. */
+export function readBlock({ lead, vowel, tail }: Pick<Block, 'lead' | 'vowel' | 'tail'>): string {
+  if (!vowel) return ''
+  const first = lead ? readLead(lead).replace('-', '') : ''
+  return first + readVowel(vowel) + (tail ? readTail(tail) : '')
+}
+
 /** The keystroke that deletes. */
 export const BACKSPACE = '\b'
 

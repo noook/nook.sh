@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { BACKSPACE, KOREAN_ROWS, composeHangul, splitJamo } from '../app/utils/hangul.ts'
+import { BACKSPACE, KOREAN_ROWS, composeHangul, readBlock, readKey, splitJamo } from '../app/utils/hangul.ts'
 
 /** Types one keystroke per character and returns the text. */
 const type = (keys: string) =>
@@ -93,5 +93,20 @@ describe('standard Korean layout', () => {
   it('puts jamo on the right physical keys', () => {
     assert.deepEqual(at('QKMB').map(k => k?.jamo), ['ㅂ', 'ㅏ', 'ㅡ', 'ㅠ'])
     assert.deepEqual(at('QWERTOP').map(k => k?.shifted), ['ㅃ', 'ㅉ', 'ㄸ', 'ㄲ', 'ㅆ', 'ㅒ', 'ㅖ'])
+  })
+})
+
+describe('how a syllable is read', () => {
+  // ㄹ is r before the vowel and l after it, ㅇ is silent before and ng after.
+  const read: Record<string, string> = { ㅎㅏㄴ: 'han', ㄱㅡㄹ: 'geul', ㄹㅏ: 'ra', ㅇㅏㄹ: 'al', ㅂㅏㅇ: 'bang', ㅇㅏ: 'a', ㄷㅏㄹㄱ: 'dak', ㄱㅗㅏㄴ: 'gwan', ㅇㅗㅅ: 'ot', ㅃㅏㅇ: 'ppang', ㅅㅓ: 'seo', ㅇㅡㅣ: 'ui' }
+  for (const [keys, latin] of Object.entries(read)) {
+    it(`${keys} → ${latin}`, () => assert.equal(readBlock(composeHangul([...keys])[0]!), latin))
+  }
+  it('says nothing for a lone consonant', () => assert.equal(readBlock({ lead: 'ㄱ' }), ''))
+  it('has a reading on every key, shifted ones included', () => {
+    for (const key of KOREAN_ROWS.flat()) {
+      assert.ok(readKey(key.jamo), key.jamo)
+      if (key.shifted) assert.ok(readKey(key.shifted), key.shifted)
+    }
   })
 })
