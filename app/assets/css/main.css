@@ -28,7 +28,7 @@
   font-display: swap;
 }
 
-/* Bricolage Grotesque: the headings. Latin only, so a Korean character in a heading uses the next font in the list. */
+/* Bricolage Grotesque: the headings. Latin only, so a Korean character uses the next font in the list, Nook Hangul. */
 @font-face {
   font-family: 'Bricolage Grotesque';
   src: url('/fonts/bricolage-grotesque-latin-600-normal.woff2') format('woff2');
@@ -42,8 +42,18 @@
   font-display: swap;
 }
 
+/* Nook Hangul: Spoqa Han Sans Neo Bold cut down to 한, 글 and the single letters (its licence reserves the original
+   name). Another syllable in a heading falls back to the device's font until it is added to the file and to the range. */
+@font-face {
+  font-family: 'Nook Hangul';
+  src: url('/fonts/nook-hangul-700-normal.woff2') format('woff2');
+  font-weight: 600 700;
+  font-display: swap;
+  unicode-range: U+3131-3163, U+AE00, U+D55C;
+}
+
 @theme {
-  --font-heading: 'Bricolage Grotesque', 'Apple SD Gothic Neo', 'Noto Sans KR', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Bricolage Grotesque', 'Nook Hangul', 'Apple SD Gothic Neo', 'Noto Sans KR', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
