@@ -76,6 +76,15 @@ useEventListener('scroll', trackSection, { passive: true })
 useEventListener('resize', trackSection, { passive: true })
 onMounted(trackSection)
 
+const strip = useTemplateRef('strip')
+watch(current, (id) => {
+  const box = strip.value
+  const button = box?.querySelector<HTMLElement>(`[data-section="${id}"]`)
+  if (!box || !button || box.scrollWidth <= box.clientWidth) return
+  // Not scrollIntoView: it would also interrupt the page's own scroll.
+  box.scrollTo({ left: button.offsetLeft - (box.clientWidth - button.offsetWidth) / 2, behavior: 'smooth' })
+})
+
 // Card preview of a keycap set: the `featured` keys, in the set's own order.
 function featuredLegends({ featured = [], legends = [] }: { featured?: string[], legends?: { key: string, legend: string, meaning: string }[] }) {
   return featured.length ? legends.filter(l => featured.includes(l.key)) : legends
@@ -106,10 +115,10 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
 <template>
   <div
     v-if="setup"
-    class="max-w-4xl mx-auto space-y-16 lg:[&_section_:is(a,button,summary)]:scroll-mt-36"
+    class="max-w-4xl mx-auto space-y-16 [&_section_:is(a,button,summary)]:scroll-mt-36"
   >
-    <!-- From lg up, a link reached with Shift+Tab has to stop below the header
-         and the stuck section nav, hence the scroll margin of the root. -->
+    <!-- A link reached with Shift+Tab has to stop below the header and the
+         stuck section nav, hence the scroll margin of the root. -->
 
     <!-- Page head -->
     <section class="mb-3 space-y-4 pt-2">
@@ -137,29 +146,36 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
       ref="nav"
       aria-label="Sections"
       :data-stuck="stuck || undefined"
-      class="relative isolate grid grid-cols-3 gap-1 py-2 sm:flex lg:sticky lg:top-(--ui-header-height) lg:z-40 before:absolute before:inset-0 before:-z-10 before:[border-image:linear-gradient(var(--ui-bg)_calc(100%-1px),var(--ui-border)_0)_fill_0//0_100vmax] before:[clip-path:inset(0)] before:transition-[clip-path] before:duration-300 before:ease-out data-stuck:before:[clip-path:inset(0_-100vmax)] motion-reduce:before:transition-none"
+      class="sticky top-(--ui-header-height) isolate z-40 py-2 before:absolute before:inset-0 before:-z-10 before:[border-image:linear-gradient(var(--ui-bg)_calc(100%-1px),var(--ui-border)_0)_fill_0//0_100vmax] before:[clip-path:inset(0)] before:transition-[clip-path] before:duration-300 before:ease-out data-stuck:before:[clip-path:inset(0_-100vmax)] motion-reduce:before:transition-none"
     >
-      <UButton
-        v-for="s in sections"
-        :key="s.id"
-        :to="`#${s.id}`"
-        color="neutral"
-        variant="ghost"
-        :aria-current="current === s.id ? 'location' : undefined"
-        class="relative min-h-11 justify-center gap-2 px-3 text-muted after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:scale-x-0 after:bg-primary after:transition-transform aria-[current]:text-highlighted aria-[current]:after:scale-x-100 motion-reduce:after:transition-none lg:after:-bottom-2"
+      <!-- One row at every width. On a phone it scrolls sideways, and keeps the current section in view. -->
+      <div
+        ref="strip"
+        class="-mx-4 -my-2 flex gap-1 overflow-x-auto px-4 py-2 [scrollbar-width:none] sm:mx-0 sm:px-0"
       >
-        <span
-          aria-hidden="true"
-          class="font-mono text-[11px] text-dimmed"
-        >{{ s.key }}</span>
-        {{ s.label }}
-      </UButton>
+        <UButton
+          v-for="s in sections"
+          :key="s.id"
+          :to="`#${s.id}`"
+          :data-section="s.id"
+          color="neutral"
+          variant="ghost"
+          :aria-current="current === s.id ? 'location' : undefined"
+          class="relative min-h-11 shrink-0 justify-center gap-2 px-3 text-muted after:absolute after:inset-x-3 after:-bottom-2 after:h-0.5 after:scale-x-0 after:bg-primary after:transition-transform aria-[current]:text-highlighted aria-[current]:after:scale-x-100 motion-reduce:after:transition-none"
+        >
+          <span
+            aria-hidden="true"
+            class="hidden font-mono text-[11px] text-dimmed sm:inline"
+          >{{ s.key }}</span>
+          {{ s.label }}
+        </UButton>
+      </div>
     </nav>
 
     <!-- Keyboards -->
     <section
       id="keyboards"
-      class="scroll-mt-24 lg:scroll-mt-36"
+      class="scroll-mt-36"
     >
       <UsesSectionHeading
         jamo="ㄱ"
@@ -279,7 +295,7 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
     <!-- Switches -->
     <section
       id="switches"
-      class="scroll-mt-24 lg:scroll-mt-36"
+      class="scroll-mt-36"
     >
       <UsesSectionHeading
         jamo="ㄴ"
@@ -367,7 +383,7 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
     <!-- Desk -->
     <section
       id="desk"
-      class="scroll-mt-24 lg:scroll-mt-36"
+      class="scroll-mt-36"
     >
       <UsesSectionHeading
         jamo="ㄷ"
@@ -445,7 +461,7 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
     <!-- Computers -->
     <section
       id="computers"
-      class="scroll-mt-24 lg:scroll-mt-36"
+      class="scroll-mt-36"
     >
       <UsesSectionHeading
         jamo="ㄹ"
@@ -525,7 +541,7 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
     <!-- Software -->
     <section
       id="software"
-      class="scroll-mt-24 lg:scroll-mt-36"
+      class="scroll-mt-36"
     >
       <UsesSectionHeading
         jamo="ㅁ"
@@ -605,7 +621,7 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
     <!-- Swap log -->
     <section
       id="log"
-      class="scroll-mt-24 lg:scroll-mt-36"
+      class="scroll-mt-36"
     >
       <UsesSectionHeading
         jamo="ㅂ"
