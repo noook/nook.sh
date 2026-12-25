@@ -28,6 +28,28 @@
   font-display: swap;
 }
 
+/* Bricolage Grotesque: the headings. Latin only, so a Korean character in a heading uses the next font in the list. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('/fonts/bricolage-grotesque-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('/fonts/bricolage-grotesque-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
 @theme {
+  --font-heading: 'Bricolage Grotesque', 'Apple SD Gothic Neo', 'Noto Sans KR', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* In the base layer, so that a heading set in mono (`font-mono`) keeps it. */
+@layer base {
+  h1, h2, h3 {
+    font-family: var(--font-heading);
+  }
 }
