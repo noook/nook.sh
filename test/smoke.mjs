@@ -58,7 +58,7 @@ while (!log.includes('Ready on')) {
 const sitemap = await (await fetch(`${base}/sitemap.xml`)).text()
 const fromSitemap = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => new URL(m[1]).pathname)
 // The main pages are listed too: an empty sitemap must not pass the test.
-const queue = new Set(['/', '/blog', '/projects', '/uses', ...fromSitemap])
+const queue = new Set(['/', '/blog', '/projects', '/uses', '/hangul', ...fromSitemap])
 const failures = []
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
@@ -84,6 +84,15 @@ for (const path of queue) {
     })
     await page.waitForLoadState('networkidle')
     await page.waitForTimeout(500)
+
+    // Physical keys make a word: the page is running, not only drawn.
+    if (path === '/hangul') {
+      for (const letter of 'GKSRNRDJ') await page.keyboard.press(`Key${letter}`)
+      const typed = await page.getAttribute('[data-text]', 'data-text')
+      if (typed !== '한국어') fail(`typing gave ${JSON.stringify(typed)}, not 한국어`)
+      const read = await page.textContent('[data-word]')
+      if (read !== 'hangugeo') fail(`한국어 is read ${JSON.stringify(read)}, not hangugeo`)
+    }
 
     const links = await page.$$eval('a[href]', anchors => anchors.map(a => a.href))
     for (const link of links.map(href => new URL(href))) {

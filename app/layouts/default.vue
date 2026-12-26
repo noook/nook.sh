@@ -48,7 +48,10 @@
       </template>
       <template #right>
         <p class="font-mono text-xs text-muted">
-          © {{ new Date().getFullYear() }} neil richter<span class="mx-1.5 text-dimmed">ㆍ</span>paris
+          © {{ new Date().getFullYear() }} neil richter<span class="mx-1.5 text-dimmed">ㆍ</span>paris<span class="mx-1.5 text-dimmed">ㆍ</span><NuxtLink
+            to="/hangul"
+            class="hover:text-highlighted"
+          >hangul</NuxtLink>
         </p>
       </template>
     </UFooter>
