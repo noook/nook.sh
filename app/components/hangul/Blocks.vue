@@ -4,7 +4,7 @@
 // layout, consonants apart from vowels: side by side, stacked on a phone.
 import { computed, onMounted } from 'vue'
 import { useHangulTyping } from '../../composables/useHangulTyping'
-import { KOREAN_ROWS, isVowel, readBlock, readKey, readLead, readTail, readVowel, splitJamo } from '../../utils/hangul'
+import { KOREAN_ROWS, isVowel, readBlock, readKey, readLead, readTail, readVowel, readWord, splitJamo } from '../../utils/hangul'
 
 const { blocks, current, composing, shifted, held, jamoOf, press, space, remove, clear, toggleShift, demonstrate } = useHangulTyping()
 
@@ -16,6 +16,18 @@ onMounted(() => demonstrate(['KeyG', 'KeyK', 'KeyS']))
 const lead = computed(() => current.value?.lead)
 const vowels = computed(() => current.value?.vowel ? splitJamo(current.value.vowel) : [])
 const tails = computed(() => current.value?.tail ? splitJamo(current.value.tail) : [])
+
+/** The text cut at its spaces, which stay as groups of their own. */
+const groups = computed(() => {
+  const list: { space: boolean, start: number, blocks: typeof blocks.value }[] = []
+  blocks.value.forEach((block, i) => {
+    const space = block.char === ' '
+    const last = list.at(-1)
+    if (last && last.space === space) last.blocks.push(block)
+    else list.push({ space, start: i, blocks: [block] })
+  })
+  return list
+})
 
 /** Where the vowel goes: right of the initial, under it, or both. */
 const shape = computed(() => {
@@ -60,25 +72,39 @@ const key = 'min-w-0 cursor-pointer touch-manipulation select-none rounded-(--ui
   >
     <!-- Reversed, so that a long text keeps its end in view. -->
     <output
-      class="flex h-9 flex-row-reverse overflow-hidden sm:h-12"
+      class="flex h-14 flex-row-reverse overflow-hidden sm:h-18"
       aria-live="polite"
       lang="ko"
     >
       <span class="mr-auto flex shrink-0 gap-1.5">
         <span
-          v-for="(block, i) in blocks"
-          :key="i"
-          class="grid h-9 place-items-center border text-2xl sm:h-12 sm:text-3xl"
-          :class="[
-            block.char === ' ' ? 'w-4 border-transparent' : 'w-10 sm:w-11',
-            composing && i === blocks.length - 1 ? 'border-primary text-primary' : block.char !== ' ' && 'border-accented text-highlighted',
-          ]"
-        >{{ block.char }}</span>
+          v-for="group in groups"
+          :key="group.start"
+          class="grid shrink-0 content-start gap-1"
+        >
+          <span class="flex gap-1.5">
+            <span
+              v-for="(block, i) in group.blocks"
+              :key="i"
+              class="grid h-9 place-items-center border text-2xl sm:h-12 sm:text-3xl"
+              :class="[
+                group.space ? 'w-4 border-transparent' : 'w-10 sm:w-11',
+                composing && group.start + i === blocks.length - 1 ? 'border-primary text-primary' : !group.space && 'border-accented text-highlighted',
+              ]"
+            >{{ block.char }}</span>
+          </span>
+          <span
+            v-if="!group.space"
+            data-word
+            lang="ko-Latn"
+            class="whitespace-nowrap font-mono text-xs leading-4 text-primary sm:text-sm"
+          >{{ readWord(group.blocks) }}</span>
+        </span>
       </span>
     </output>
 
     <!-- The logo's two corners frame the block: ㄴ bottom-left, ㄱ top-right. -->
-    <div class="relative mx-auto grid w-full max-w-[calc(2*clamp(10rem,100svh_-_31rem,22rem)+1.75rem)] grid-cols-2 gap-3 p-2 sm:max-w-[calc(2*clamp(10rem,100svh_-_31rem,22rem)+2.5rem)] sm:gap-4 sm:p-3 before:absolute before:bottom-0 before:left-0 before:size-10 before:border-b-6 before:border-l-6 before:border-(--ui-primary) after:absolute after:top-0 after:right-0 after:size-10 after:border-t-6 after:border-r-6 after:border-(--ui-text-highlighted)">
+    <div class="relative mx-auto grid w-full max-w-[calc(2*clamp(9rem,100svh_-_32.25rem,22rem)+1.75rem)] grid-cols-2 gap-3 p-2 sm:max-w-[calc(2*clamp(9rem,100svh_-_32.25rem,22rem)+2.5rem)] sm:gap-4 sm:p-3 before:absolute before:bottom-0 before:left-0 before:size-10 before:border-b-6 before:border-l-6 before:border-(--ui-primary) after:absolute after:top-0 after:right-0 after:size-10 after:border-t-6 after:border-r-6 after:border-(--ui-text-highlighted)">
       <div class="grid aspect-square min-w-0 grid-cols-2 grid-rows-3 gap-1.5 [container-type:size]">
         <div
           data-position="initial"

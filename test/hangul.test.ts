@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { BACKSPACE, KOREAN_ROWS, composeHangul, readBlock, readKey, splitJamo } from '../app/utils/hangul.ts'
+import { BACKSPACE, KOREAN_ROWS, composeHangul, readBlock, readKey, readWord, splitJamo } from '../app/utils/hangul.ts'
 
 /** Types one keystroke per character and returns the text. */
 const type = (keys: string) =>
@@ -93,6 +93,47 @@ describe('standard Korean layout', () => {
   it('puts jamo on the right physical keys', () => {
     assert.deepEqual(at('QKMB').map(k => k?.jamo), ['ㅂ', 'ㅏ', 'ㅡ', 'ㅠ'])
     assert.deepEqual(at('QWERTOP').map(k => k?.shifted), ['ㅃ', 'ㅉ', 'ㄸ', 'ㄲ', 'ㅆ', 'ㅒ', 'ㅖ'])
+  })
+})
+
+describe('how a word is read', () => {
+  /** Whole syllables back to keystrokes, so that the tests can be written in Korean. */
+  const strokes = (word: string) => [...word].flatMap((char) => {
+    const code = char.charCodeAt(0) - 0xAC00
+    return [
+      'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'[Math.floor(code / 588)]!,
+      ...splitJamo('ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'[Math.floor(code % 588 / 28)]!),
+      ...splitJamo(' ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'[code % 28]!),
+    ].filter(jamo => jamo !== ' ')
+  })
+  const read = (table: Record<string, string>) => {
+    for (const [word, latin] of Object.entries(table)) {
+      it(`${word} → ${latin}`, () => {
+        const blocks = composeHangul(strokes(word))
+        assert.equal(blocks.map(b => b.char).join(''), word)
+        assert.equal(readWord(blocks), latin)
+      })
+    }
+  }
+
+  // The examples published with the Revised Romanization, in lower case.
+  read({
+    구미: 'gumi', 영동: 'yeongdong', 백암: 'baegam', 옥천: 'okcheon', 합덕: 'hapdeok', 호법: 'hobeop', 월곶: 'wolgot', 벚꽃: 'beotkkot', 한밭: 'hanbat',
+    구리: 'guri', 설악: 'seorak', 칠곡: 'chilgok', 임실: 'imsil', 울릉: 'ulleung', 대관령: 'daegwallyeong',
+    백마: 'baengma', 종로: 'jongno', 왕십리: 'wangsimni', 별내: 'byeollae', 신라: 'silla',
+    해돋이: 'haedoji', 같이: 'gachi', 굳히다: 'guchida', 좋고: 'joko', 놓다: 'nota', 잡혀: 'japyeo', 낳지: 'nachi',
+    묵호: 'mukho', 집현전: 'jiphyeonjeon',
+    압구정: 'apgujeong', 낙동강: 'nakdonggang', 죽변: 'jukbyeon', 낙성대: 'nakseongdae', 합정: 'hapjeong', 팔당: 'paldang', 샛별: 'saetbyeol', 울산: 'ulsan',
+  })
+  read({
+    한글: 'hangeul', 한국어: 'hangugeo', 강아지: 'gangaji', 감사합니다: 'gamsahamnida', 안녕하세요: 'annyeonghaseyo', 국립: 'gungnip', 협력: 'hyeomnyeok',
+    있어: 'isseo', 밖에: 'bakke', 닭이: 'dalgi', 없어: 'eopseo', 앉아: 'anja', 읽는: 'ingneun', 없는: 'eomneun',
+    좋아: 'joa', 많아: 'mana', 싫어: 'sireo', 많고: 'manko', 싫다: 'silta', 좋습니다: 'joseumnida', 놓는: 'nonneun', 않는: 'anneun', 뚫는: 'ttulleun',
+    못하다: 'motada', 붙여: 'buchyeo', 밝히다: 'balkida', 앉히다: 'anchida', 전화: 'jeonhwa',
+  })
+  it('reads what is there while the next syllable is being typed', () => {
+    assert.equal(readWord(composeHangul([...'ㅎㅏㄴㄱ'])), 'han')
+    assert.equal(readWord(composeHangul([...'ㄱㅜㄱㅇ'])), 'guk')
   })
 })
 

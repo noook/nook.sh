@@ -85,11 +85,13 @@ for (const path of queue) {
     await page.waitForLoadState('networkidle')
     await page.waitForTimeout(500)
 
-    // Three physical keys make one syllable: the page is running, not only drawn.
+    // Physical keys make a word: the page is running, not only drawn.
     if (path === '/hangul') {
-      for (const key of ['KeyG', 'KeyK', 'KeyS']) await page.keyboard.press(key)
+      for (const letter of 'GKSRNRDJ') await page.keyboard.press(`Key${letter}`)
       const typed = await page.getAttribute('[data-text]', 'data-text')
-      if (typed !== '한') fail(`typing gave ${JSON.stringify(typed)}, not 한`)
+      if (typed !== '한국어') fail(`typing gave ${JSON.stringify(typed)}, not 한국어`)
+      const read = await page.textContent('[data-word]')
+      if (read !== 'hangugeo') fail(`한국어 is read ${JSON.stringify(read)}, not hangugeo`)
     }
 
     const links = await page.$$eval('a[href]', anchors => anchors.map(a => a.href))

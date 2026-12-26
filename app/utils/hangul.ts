@@ -100,11 +100,80 @@ export const readLead = (jamo: string) => LEAD_READINGS[jamo] ?? ''
 export const readVowel = (jamo: string) => VOWEL_READINGS[jamo] ?? ''
 export const readTail = (jamo: string) => TAIL_READINGS[jamo] ?? ''
 
-/** One syllable on its own. In a word, neighbours can change the sound (한국어 is `hangugeo`), so words aren't read. */
+/** One syllable on its own. Inside a word its neighbours can change the sound: see `readWord`. */
 export function readBlock({ lead, vowel, tail }: Pick<Block, 'lead' | 'vowel' | 'tail'>): string {
   if (!vowel) return ''
   const first = lead ? readLead(lead).replace('-', '') : ''
   return first + readVowel(vowel) + (tail ? readTail(tail) : '')
+}
+
+const NASALS: Readonly<Record<string, string>> = { k: 'ng', t: 'n', p: 'm' }
+const ASPIRATED: Readonly<Record<string, string>> = { ㄱ: 'k', ㄷ: 't', ㅂ: 'p', ㅈ: 'ch' }
+const PALATAL: Readonly<Record<string, string>> = { ㄷ: 'j', ㅌ: 'ch' }
+
+/** How a final and the consonant after it are read together, as [final, initial]. */
+function readJoint(tail: string, next: Block): [string, string] {
+  const lead = next.lead!
+  const vowel = next.vowel!
+  const parts = splitJamo(tail)
+  const last = parts.at(-1)!
+  const stays = parts.length > 1 ? readTail(parts[0]!) : ''
+
+  if (lead === 'ㅇ') {
+    if (last === 'ㅇ') return ['ng', '']
+    // ㅎ is silent before a vowel: 좋아 joa, 많아 mana.
+    if (last === 'ㅎ') return ['', parts.length > 1 ? readLead(parts[0]!) : '']
+    // Otherwise the consonant is read with the vowel: 한국어 hangugeo, 같이 gachi.
+    return [stays, ('ㅣㅕ'.includes(vowel) && PALATAL[last]) || readLead(last)]
+  }
+
+  if (last === 'ㅎ') {
+    if (ASPIRATED[lead]) return [stays, ASPIRATED[lead]]
+    if (lead === 'ㅅ') return [stays, 's']
+  }
+
+  if (lead === 'ㅎ') {
+    // Merging with ㅎ is written in verbs (잡혀 japyeo) but not in nouns (묵호
+    // mukho). 히 and 혀 are nearly always a verb's, so they decide.
+    const verb = vowel === 'ㅣ' || (vowel === 'ㅕ' && (!next.tail || next.tail === 'ㅆ'))
+    if (last === 'ㅈ' || (last === 'ㄷ' && verb)) return [stays, 'ch']
+    if (tail === 'ㅅ' || tail === 'ㅆ') return ['', 't']
+    if ((last === 'ㄱ' || last === 'ㅂ') && (verb || stays)) return [stays, ASPIRATED[last]!]
+  }
+
+  // The ㅎ of ㄶ and ㅀ is gone by now: 않는 anneun, 뚫는 ttulleun.
+  const sound = readTail(last === 'ㅎ' && parts.length > 1 ? parts[0]! : tail)
+  if (lead === 'ㄹ') return 'ln'.includes(sound) ? ['l', 'l'] : [NASALS[sound] ?? sound, 'n']
+  if (lead === 'ㄴ' && sound === 'l') return ['l', 'l']
+  if (lead === 'ㄴ' || lead === 'ㅁ') return [NASALS[sound] ?? sound, readLead(lead)]
+  return [sound, readLead(lead)]
+}
+
+/**
+ * A whole word, with the sound changes between syllables that the official
+ * romanization writes. What only a dictionary knows is not covered: an added
+ * ㄴ (학여울 hangnyeoul) or compounds that resist a rule (신문로 sinmunno).
+ */
+export function readWord(blocks: readonly Block[]): string {
+  let word = ''
+  let initial: string | undefined
+  blocks.forEach((current, i) => {
+    const { lead, vowel, tail } = current
+    if (!vowel) return
+    word += (initial ?? (lead ? readLead(lead).replace('-', '') : '')) + readVowel(vowel)
+    initial = undefined
+    if (!tail) return
+    const next = blocks[i + 1]
+    if (next?.lead && next.vowel) {
+      const [final, start] = readJoint(tail, next)
+      word += final
+      initial = start
+    }
+    else {
+      word += readTail(tail)
+    }
+  })
+  return word
 }
 
 /** The keystroke that deletes. */
