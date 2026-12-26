@@ -28,6 +28,38 @@
   font-display: swap;
 }
 
+/* Bricolage Grotesque: the headings. Latin only, so a Korean character uses the next font in the list, Spoqa Han Sans Neo. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('/fonts/bricolage-grotesque-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('/fonts/bricolage-grotesque-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* Spoqa Han Sans Neo: the Korean in headings. The unicode-range keeps its 184 kB away
+   from pages without Korean in a heading. Written by hand because @nuxt/fonts gives a local file no unicode-range. */
+@font-face {
+  font-family: 'Spoqa Han Sans Neo';
+  src: url('/fonts/spoqa-han-sans-neo-korean-700-normal.woff2') format('woff2');
+  font-weight: 600 700;
+  font-display: swap;
+  unicode-range: U+3131-318E, U+AC00-D7A3;
+}
+
 @theme {
+  --font-heading: 'Bricolage Grotesque', 'Spoqa Han Sans Neo', 'Apple SD Gothic Neo', 'Noto Sans KR', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* In the base layer, so that a heading set in mono (`font-mono`) keeps it. */
+@layer base {
+  h1, h2, h3 {
+    font-family: var(--font-heading);
+  }
 }

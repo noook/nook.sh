@@ -1,12 +1,29 @@
+import type { ThemePreset } from './utils/theme'
+
+// The themes offered by the footer swatches. `black` as primary means
+// black in light mode and white in dark mode.
+const presets: ThemePreset[] = [
+  { name: 'nook', primary: 'indigo', neutral: 'slate' },
+  { name: 'ink', primary: 'black', neutral: 'neutral' },
+  { name: 'hanji', primary: 'orange', neutral: 'stone' },
+  { name: 'celadon', primary: 'teal', neutral: 'zinc' },
+]
+
+// The line to change for another default. One with black as primary also
+// needs `blackAsPrimary: true` below.
+const fallback = presets.find(p => p.name === 'nook')!
+
 export default defineAppConfig({
   theme: {
-    radius: 0.25,
+    radius: 0.125,
     blackAsPrimary: false,
+    presets,
+    preset: fallback.name,
   },
   ui: {
     colors: {
-      primary: 'indigo',
-      neutral: 'slate',
+      primary: fallback.primary === 'black' ? 'zinc' : fallback.primary,
+      neutral: fallback.neutral,
     },
     prose: {
       // Prose links draw their hover underline as a border-bottom, and the

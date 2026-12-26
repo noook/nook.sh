@@ -1,83 +1,47 @@
+import { THEME_STORAGE_KEY } from '~/utils/theme'
+
 export default defineNuxtPlugin({
   enforce: 'post',
   setup() {
     const appConfig = useAppConfig()
 
     if (import.meta.client) {
-      function updateColor(type: 'primary' | 'neutral') {
-        const color = localStorage.getItem(`nuxt-ui-${type}`)
-        if (color) {
-          appConfig.ui.colors[type] = color
-        }
+      // A preset that was removed since the last visit matches nothing,
+      // which leaves the default in place.
+      const stored = localStorage.getItem(THEME_STORAGE_KEY)
+      const preset = appConfig.theme.presets.find(p => p.name === stored)
+      if (preset) {
+        appConfig.theme.preset = preset.name
+        appConfig.theme.blackAsPrimary = preset.primary === 'black'
+        appConfig.ui.colors.primary = preset.primary === 'black' ? 'zinc' : preset.primary
+        appConfig.ui.colors.neutral = preset.neutral
       }
-
-      function updateRadius() {
-        const radius = localStorage.getItem('nuxt-ui-radius')
-        if (radius) {
-          appConfig.theme.radius = Number.parseFloat(radius)
-        }
-      }
-
-      function updateBlackAsPrimary() {
-        const blackAsPrimary = localStorage.getItem('nuxt-ui-black-as-primary')
-        if (blackAsPrimary) {
-          appConfig.theme.blackAsPrimary = blackAsPrimary === 'true'
-        }
-      }
-
-      updateColor('primary')
-      updateColor('neutral')
-      updateRadius()
-      updateBlackAsPrimary()
     }
 
     if (import.meta.server) {
-      // bodyOpen: these scripts edit <style> tags of the head, so they have
-      // to run after all of them, and still before the first paint.
+      // Same thing before the first paint, on the server-rendered styles.
+      // At the start of <body>, so the styles in <head> already exist.
       useHead({
         script: [{
           innerHTML: `
-            let html = document.querySelector('style#nuxt-ui-colors').innerHTML;
-
-            if (localStorage.getItem('nuxt-ui-primary')) {
-              const primaryColor = localStorage.getItem('nuxt-ui-primary');
-              if (primaryColor !== 'black') {
-                html = html.replace(
-                  /(--ui-color-primary-\\d{2,3}:\\s*var\\(--color-)${appConfig.ui.colors.primary}(-\\d{2,3}.*?\\))/g,
-                  \`$1\${primaryColor}$2\`
+            (function () {
+              var presets = ${JSON.stringify(appConfig.theme.presets)};
+              var stored = localStorage.getItem('${THEME_STORAGE_KEY}');
+              var preset = presets.find(function (p) { return p.name === stored });
+              if (!preset) return;
+              var colors = document.querySelector('style#nuxt-ui-colors');
+              var swap = function (css, type, from, to) {
+                return css.replace(
+                  new RegExp('(--ui-color-' + type + '-\\\\d{2,3}:\\\\s*var\\\\(--color-)' + from + '(-\\\\d{2,3}.*?\\\\))', 'g'),
+                  '$1' + (to === 'neutral' ? 'old-neutral' : to) + '$2'
                 );
-              }
-            }
-            if (localStorage.getItem('nuxt-ui-neutral')) {
-              let neutralColor = localStorage.getItem('nuxt-ui-neutral');
-              html = html.replace(
-                /(--ui-color-neutral-\\d{2,3}:\\s*var\\(--color-)${appConfig.ui.colors.neutral}(-\\d{2,3}.*?\\))/g,
-                \`$1\${neutralColor === 'neutral' ? 'old-neutral' : neutralColor}$2\`
-              );
-            }
-
-            document.querySelector('style#nuxt-ui-colors').innerHTML = html;
-            `.replace(/\s+/g, ' '),
-          type: 'text/javascript',
-          tagPosition: 'bodyOpen',
-        }, {
-          innerHTML: `
-            if (localStorage.getItem('nuxt-ui-radius')) {
-              const radiusStyle = document.querySelector('style#nuxt-ui-radius');
-              if (radiusStyle) radiusStyle.innerHTML = ':root { --ui-radius: ' + localStorage.getItem('nuxt-ui-radius') + 'rem; }';
-            }
+              };
+              var primary = preset.primary === 'black' ? 'zinc' : preset.primary;
+              colors.innerHTML = swap(swap(colors.innerHTML, 'primary', '${appConfig.ui.colors.primary}', primary), 'neutral', '${appConfig.ui.colors.neutral}', preset.neutral);
+              document.querySelector('style#nuxt-ui-black-as-primary').innerHTML = preset.primary === 'black' ? ':root { --ui-primary: black; } .dark { --ui-primary: white; }' : '';
+            })();
           `.replace(/\s+/g, ' '),
           type: 'text/javascript',
-          tagPosition: 'bodyOpen',
-        }, {
-          innerHTML: `
-            const blackStyle = document.querySelector('style#nuxt-ui-black-as-primary');
-            if (blackStyle) {
-              blackStyle.innerHTML = localStorage.getItem('nuxt-ui-black-as-primary') === 'true'
-                ? ':root { --ui-primary: black; } .dark { --ui-primary: white; }'
-                : '';
-            }
-          `.replace(/\s+/g, ' '),
           tagPosition: 'bodyOpen',
         }],
       })
