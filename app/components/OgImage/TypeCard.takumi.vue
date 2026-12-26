@@ -9,15 +9,6 @@ defineProps<{
   title?: string
 }>()
 
-const accent = '#1DB954'
-const bg = '#0b0d0e'
-const surface = '#131718'
-const border = '#262b2c'
-const borderStrong = '#34393a'
-const ink = '#eef1f0'
-const muted = '#7c8688'
-const ghost = '#3c4344'
-
 const realFields = [
   { key: 'tracks', type: 'Page<Track>' },
   { key: 'artists', type: 'Page<Artist>' },

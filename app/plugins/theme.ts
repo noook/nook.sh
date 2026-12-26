@@ -32,6 +32,8 @@ export default defineNuxtPlugin({
     }
 
     if (import.meta.server) {
+      // bodyOpen: these scripts edit <style> tags of the head, so they have
+      // to run after all of them, and still before the first paint.
       useHead({
         script: [{
           innerHTML: `
@@ -57,23 +59,26 @@ export default defineNuxtPlugin({
             document.querySelector('style#nuxt-ui-colors').innerHTML = html;
             `.replace(/\s+/g, ' '),
           type: 'text/javascript',
-          tagPriority: -1,
+          tagPosition: 'bodyOpen',
         }, {
           innerHTML: `
             if (localStorage.getItem('nuxt-ui-radius')) {
-              document.querySelector('style#nuxt-ui-radius').innerHTML = ':root { --ui-radius: ' + localStorage.getItem('nuxt-ui-radius') + 'rem; }';
+              const radiusStyle = document.querySelector('style#nuxt-ui-radius');
+              if (radiusStyle) radiusStyle.innerHTML = ':root { --ui-radius: ' + localStorage.getItem('nuxt-ui-radius') + 'rem; }';
             }
           `.replace(/\s+/g, ' '),
           type: 'text/javascript',
-          tagPriority: -1,
+          tagPosition: 'bodyOpen',
         }, {
           innerHTML: `
-            if (localStorage.getItem('nuxt-ui-black-as-primary') === 'true') {
-              document.querySelector('style#nuxt-ui-black-as-primary').innerHTML = ':root { --ui-primary: black; } .dark { --ui-primary: white; }';
-            } else {
-              document.querySelector('style#nuxt-ui-black-as-primary').innerHTML = '';
+            const blackStyle = document.querySelector('style#nuxt-ui-black-as-primary');
+            if (blackStyle) {
+              blackStyle.innerHTML = localStorage.getItem('nuxt-ui-black-as-primary') === 'true'
+                ? ':root { --ui-primary: black; } .dark { --ui-primary: white; }'
+                : '';
             }
           `.replace(/\s+/g, ' '),
+          tagPosition: 'bodyOpen',
         }],
       })
     }

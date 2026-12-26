@@ -5,7 +5,7 @@ import { omit } from '#ui/utils'
 const appConfig = useAppConfig()
 const colorMode = useColorMode()
 
-const neutralColors = ['slate', 'gray', 'zinc', 'neutral', 'stone']
+const neutralColors = ['slate', 'gray', 'zinc', 'neutral', 'stone'] as const
 const neutral = computed({
   get() {
     return appConfig.ui.colors.neutral
@@ -16,8 +16,8 @@ const neutral = computed({
   },
 })
 
-const colorsToOmit = ['inherit', 'current', 'transparent', 'black', 'white', ...neutralColors]
-const primaryColors = Object.keys(omit(colors, colorsToOmit as any))
+const colorsToOmit: (keyof typeof colors)[] = ['inherit', 'current', 'transparent', 'black', 'white', ...neutralColors]
+const primaryColors = Object.keys(omit(colors, colorsToOmit))
 const primary = computed({
   get() {
     return appConfig.ui.colors.primary

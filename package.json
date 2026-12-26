@@ -10,6 +10,7 @@
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
+    "test:smoke": "node test/smoke.mjs",
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
@@ -38,7 +39,9 @@
     "@nuxtjs/sitemap": "8.3.4",
     "nuxt-og-image": "6.7.8",
     "nuxt-umami": "^3.2.1",
-    "tailwindcss": "^4.3.3"
+    "playwright": "^1.66.1",
+    "tailwindcss": "^4.3.3",
+    "vue-tsc": "^3.4.4"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -52,7 +55,8 @@
     "patchedDependencies": {
       "floating-vue@5.2.2": "patches/floating-vue@5.2.2.patch",
       "@nuxt/content@3.15.2": "patches/@nuxt__content@3.15.2.patch",
-      "@nuxtjs/mdc@0.22.2": "patches/@nuxtjs__mdc@0.22.2.patch"
+      "@nuxtjs/mdc@0.22.2": "patches/@nuxtjs__mdc@0.22.2.patch",
+      "@nuxt/image@1.11.0": "patches/@nuxt__image@1.11.0.patch"
     }
   }
 }

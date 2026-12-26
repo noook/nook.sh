@@ -191,6 +191,11 @@ pnpm build
 # Preview locally against the real Worker runtime (no remote resources touched)
 npx wrangler --cwd .output dev
 
+# Open every page of the build and fail on a 404 or a console error.
+# Once per machine: pnpm exec playwright install chromium
+# (or set CHROMIUM_PATH to an installed Chromium)
+pnpm test:smoke
+
 # Deploy (requires a Cloudflare API token with Workers Scripts:Edit + D1:Edit scopes)
 npx wrangler --cwd .output deploy
 ```

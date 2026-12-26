@@ -10,16 +10,6 @@ defineProps<{
   title?: string
 }>()
 
-const accent = '#1d7fb9'
-const accent2 = '#4fc0e8'
-const bg = '#0b0d0e'
-const surface = '#131718'
-const border = '#262b2c'
-const borderStrong = '#34393a'
-const ink = '#eef1f0'
-const muted = '#7c8688'
-const ghost = '#3c4344'
-
 const peers = ['pds.example', 'self-hosted', 'provider.dev', 'social.coop']
 </script>
 

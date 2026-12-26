@@ -81,7 +81,10 @@ const titleTransitionStyle = computed(() => transitionStyle('post-title', route.
 </script>
 
 <template>
-  <article class="max-w-3xl mx-auto">
+  <article
+    v-if="post"
+    class="max-w-3xl mx-auto"
+  >
     <!-- Back button -->
     <NuxtLink
       to="/blog"

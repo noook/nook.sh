@@ -49,11 +49,14 @@ function titleTransitionName(path: string) {
 <template>
   <div class="max-w-4xl mx-auto">
     <!-- Page Header -->
-    <div class="prose prose-lg dark:prose-invert max-w-none mb-12">
-      <ContentRenderer
-        v-if="page"
-        :value="page"
-      />
+    <h1 class="mb-8 text-4xl font-bold text-highlighted">
+      Projects
+    </h1>
+    <div
+      v-if="page"
+      class="prose prose-lg dark:prose-invert max-w-none mb-12"
+    >
+      <ContentRenderer :value="page" />
     </div>
 
     <!-- Projects Grid -->
@@ -98,13 +101,10 @@ function titleTransitionName(path: string) {
                   class="size-10 text-dimmed"
                 />
               </div>
-              <UBadge
-                :color="project.type === 'code' ? 'blue' : 'green'"
-                variant="subtle"
-                class="absolute top-3 right-3"
-              >
+              <!-- No colour: a UBadge always gets one, and this one has none. -->
+              <span class="absolute top-3 right-3 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium">
                 {{ project.type === 'code' ? 'Code' : 'IRL' }}
-              </UBadge>
+              </span>
             </div>
           </template>
 

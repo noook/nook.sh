@@ -14,7 +14,7 @@ const keyboardNames = computed(() =>
 
 const drawer = computed(() => (switches.value ?? []).map((s) => {
   // 'drawer' (or null) means boxed, not in a board.
-  const last = s.history.at(-1)?.to ?? null
+  const last = s.history?.at(-1)?.to ?? null
   const now = last === 'drawer' ? null : last
   const nowLabel = s.where ?? (now ? `in ${keyboardNames.value[now] ?? now}` : 'in the drawer')
   const origin = s.stockWith ? `stock, ${s.stockWith}` : s.bought ? `since ${s.bought}` : ''
@@ -24,10 +24,10 @@ const drawer = computed(() => (switches.value ?? []).map((s) => {
 // Swap log: purchases, board events and switch moves, newest first.
 // Within a month: bought, then boards built, then moves (`step`).
 const log = computed(() => [
-  ...(keyboards.value ?? []).flatMap(k => k.log.map(l => ({ at: l.at, step: 1, subject: slugOf(k), what: l.what }))),
+  ...(keyboards.value ?? []).flatMap(k => (k.log ?? []).map(l => ({ at: l.at, step: 1, subject: slugOf(k), what: l.what }))),
   ...(switches.value ?? []).flatMap(s => [
     ...(s.bought && !s.stockWith ? [{ at: s.bought, step: 0, subject: slugOf(s), what: 'bought' }] : []),
-    ...s.history.map(h => ({ at: h.at, step: 2, subject: slugOf(s), what: `→ ${h.to ?? 'drawer'}` })),
+    ...(s.history ?? []).map(h => ({ at: h.at, step: 2, subject: slugOf(s), what: `→ ${h.to ?? 'drawer'}` })),
   ]),
 ].sort((a, b) => b.at.localeCompare(a.at) || b.step - a.step))
 
@@ -57,8 +57,8 @@ onKeyStroke(sections.map(s => s.key), (e) => {
 })
 
 // Card preview of a keycap set: the `featured` keys, in the set's own order.
-function featuredLegends(keycaps: { featured: string[], legends: { key: string, legend: string, meaning: string }[] }) {
-  return keycaps.featured.length ? keycaps.legends.filter(l => keycaps.featured.includes(l.key)) : keycaps.legends
+function featuredLegends({ featured = [], legends = [] }: { featured?: string[], legends?: { key: string, legend: string, meaning: string }[] }) {
+  return featured.length ? legends.filter(l => featured.includes(l.key)) : legends
 }
 // Desk: items with x/y get a numbered dot on the photo, the rest are listed apart.
 const pictured = computed(() => (setup.value?.desk.items ?? [])
@@ -210,7 +210,7 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
               :to="`/uses/${slugOf(k)}#keycaps`"
               class="inline-flex min-h-8 items-center gap-1 text-sm font-medium text-primary"
             >
-              See all {{ k.keycaps.legends.length }} keys
+              See all {{ k.keycaps.legends?.length }} keys
               <UIcon
                 name="i-lucide-arrow-right"
                 class="size-4"

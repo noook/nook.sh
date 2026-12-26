@@ -1,0 +1,22 @@
+diff --git a/dist/runtime/components/NuxtPicture.vue b/dist/runtime/components/NuxtPicture.vue
+index 506f5ad0297f4d3551ee1c16d4d33e9343f72f1d..3495e886fb2b0be627757368f398ac6bcc64d138 100644
+--- a/dist/runtime/components/NuxtPicture.vue
++++ b/dist/runtime/components/NuxtPicture.vue
+@@ -24,7 +24,7 @@
+ </template>
+ 
+ <script setup lang="ts">
+-import type { Head } from '@unhead/vue'
++import type { ResolvableLink } from '@unhead/vue'
+ 
+ import { computed, onMounted, ref, useAttrs } from 'vue'
+ 
+@@ -102,7 +102,7 @@ if (import.meta.server && props.preload) {
+       return []
+     }
+ 
+-    const link: NonNullable<Head['link']>[number] = {
++    const link: ResolvableLink = {
+       rel: 'preload',
+       as: 'image',
+       imagesrcset: firstSource.srcset,
