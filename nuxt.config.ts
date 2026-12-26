@@ -167,8 +167,8 @@ export default defineNuxtConfig({
   // silently swallows that as the `[Icon] failed to load icon X` ssr:warn.
   // This hits every icon that isn't pre-bundled at build time - which by
   // default is only @nuxt/ui's ~43 built-in UI icons (chevrons, arrows,
-  // etc.), not any custom icon= usage in app code (ThemePicker's
-  // i-lucide-swatch-book, the socials list's mdi:*/carbon:* icons).
+  // etc.), not any custom icon= usage in app code (the socials
+  // list's mdi:*/carbon:* icons).
   // `clientBundle.scan: true` has Nuxt Icon compile every icon actually
   // referenced into the build-time bundle - the same mechanism the 43 UI
   // icons already use - so those icons are registered before the

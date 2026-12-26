@@ -56,6 +56,35 @@ onKeyStroke(sections.map(s => s.key), (e) => {
   document.getElementById(section!.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 })
 
+// The nav marks the last section whose top has passed under it. The log is
+// too short to get that far, so the end of the page counts as the log.
+const current = ref<string>()
+// Whether the nav is stuck under the header, which changes how it looks.
+const nav = useTemplateRef('nav')
+const stuck = ref(false)
+function trackSection() {
+  if (nav.value) {
+    const { position, top } = getComputedStyle(nav.value)
+    stuck.value = position === 'sticky' && nav.value.getBoundingClientRect().top <= Number.parseFloat(top) + 0.5
+  }
+  const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
+  current.value = atEnd
+    ? sections.at(-1)!.id
+    : sections.findLast(s => (document.getElementById(s.id)?.getBoundingClientRect().top ?? Infinity) <= 200)?.id
+}
+useEventListener('scroll', trackSection, { passive: true })
+useEventListener('resize', trackSection, { passive: true })
+onMounted(trackSection)
+
+const strip = useTemplateRef('strip')
+watch(current, (id) => {
+  const box = strip.value
+  const button = box?.querySelector<HTMLElement>(`[data-section="${id}"]`)
+  if (!box || !button || box.scrollWidth <= box.clientWidth) return
+  // Not scrollIntoView: it would also interrupt the page's own scroll.
+  box.scrollTo({ left: button.offsetLeft - (box.clientWidth - button.offsetWidth) / 2, behavior: 'smooth' })
+})
+
 // Card preview of a keycap set: the `featured` keys, in the set's own order.
 function featuredLegends({ featured = [], legends = [] }: { featured?: string[], legends?: { key: string, legend: string, meaning: string }[] }) {
   return featured.length ? legends.filter(l => featured.includes(l.key)) : legends
@@ -86,10 +115,13 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
 <template>
   <div
     v-if="setup"
-    class="max-w-4xl mx-auto space-y-16"
+    class="max-w-4xl mx-auto space-y-16 [&_section_:is(a,button,summary)]:scroll-mt-36"
   >
+    <!-- A link reached with Shift+Tab has to stop below the header and the
+         stuck section nav, hence the scroll margin of the root. -->
+
     <!-- Page head -->
-    <section class="space-y-4 pt-2">
+    <section class="mb-3 space-y-4 pt-2">
       <span class="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-muted">
         <svg
           aria-hidden="true"
@@ -104,28 +136,46 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
       <p class="max-w-2xl text-lg text-muted">
         {{ setup.intro }}
       </p>
-      <nav
-        aria-label="Sections"
-        class="flex flex-wrap gap-2 pt-2"
+    </section>
+
+    <!-- A sibling of the sections, so it can stay stuck along the whole page.
+         Its background and hairline are one pseudo-element, clipped to the
+         column at rest and opened to the screen edges once stuck: only paint
+         changes, so nothing on the page moves. -->
+    <nav
+      ref="nav"
+      aria-label="Sections"
+      :data-stuck="stuck || undefined"
+      class="sticky top-(--ui-header-height) isolate z-40 py-2 before:absolute before:inset-0 before:-z-10 before:[border-image:linear-gradient(var(--ui-bg)_calc(100%-1px),var(--ui-border)_0)_fill_0//0_100vmax] before:[clip-path:inset(0)] before:transition-[clip-path] before:duration-300 before:ease-out data-stuck:before:[clip-path:inset(0_-100vmax)] motion-reduce:before:transition-none"
+    >
+      <!-- One row at every width. On a phone it scrolls sideways, and keeps the current section in view. -->
+      <div
+        ref="strip"
+        class="-mx-4 -my-2 flex gap-1 overflow-x-auto px-4 py-2 [scrollbar-width:none] sm:mx-0 sm:px-0"
       >
         <UButton
           v-for="s in sections"
           :key="s.id"
           :to="`#${s.id}`"
+          :data-section="s.id"
           color="neutral"
-          variant="outline"
-          class="min-h-11"
+          variant="ghost"
+          :aria-current="current === s.id ? 'location' : undefined"
+          class="relative min-h-11 shrink-0 justify-center gap-2 px-3 text-muted after:absolute after:inset-x-3 after:-bottom-2 after:h-0.5 after:scale-x-0 after:bg-primary after:transition-transform aria-[current]:text-highlighted aria-[current]:after:scale-x-100 motion-reduce:after:transition-none"
         >
+          <span
+            aria-hidden="true"
+            class="hidden font-mono text-[11px] text-dimmed sm:inline"
+          >{{ s.key }}</span>
           {{ s.label }}
-          <UKbd :value="s.key" />
         </UButton>
-      </nav>
-    </section>
+      </div>
+    </nav>
 
     <!-- Keyboards -->
     <section
       id="keyboards"
-      class="scroll-mt-24"
+      class="scroll-mt-36"
     >
       <UsesSectionHeading
         jamo="ㄱ"
@@ -245,7 +295,7 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
     <!-- Switches -->
     <section
       id="switches"
-      class="scroll-mt-24"
+      class="scroll-mt-36"
     >
       <UsesSectionHeading
         jamo="ㄴ"
@@ -333,7 +383,7 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
     <!-- Desk -->
     <section
       id="desk"
-      class="scroll-mt-24"
+      class="scroll-mt-36"
     >
       <UsesSectionHeading
         jamo="ㄷ"
@@ -411,7 +461,7 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
     <!-- Computers -->
     <section
       id="computers"
-      class="scroll-mt-24"
+      class="scroll-mt-36"
     >
       <UsesSectionHeading
         jamo="ㄹ"
@@ -491,7 +541,7 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
     <!-- Software -->
     <section
       id="software"
-      class="scroll-mt-24"
+      class="scroll-mt-36"
     >
       <UsesSectionHeading
         jamo="ㅁ"
@@ -571,7 +621,7 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
     <!-- Swap log -->
     <section
       id="log"
-      class="scroll-mt-24"
+      class="scroll-mt-36"
     >
       <UsesSectionHeading
         jamo="ㅂ"
