@@ -55,11 +55,17 @@
         </p>
       </template>
     </UFooter>
+
+    <!-- PROTOTYPE: background textures, never on the production build. -->
+    <ClientOnly v-if="showLab">
+      <LazyPrototypeBackgroundLab />
+    </ClientOnly>
   </div>
 </template>
 
 <script setup lang="ts">
 const route = useRoute()
+const showLab = useRuntimeConfig().public.showDrafts || import.meta.dev
 
 const headerLinks = [
   { label: 'Projects', to: '/projects' },
