@@ -1,7 +1,7 @@
 ---
 title: "hanok"
 description: "My homelab as code: how a Raspberry Pi hobby became a house with two doors, and why it's set up this way."
-date: "2026-12-27"
+date: "2026-10-23"
 tags:
   - homelab
   - docker
@@ -189,7 +189,7 @@ steps:
   - actor: a branch
     text: The change is a pull request, mine or an agent's.
   - actor: checks
-    text: Access rules are tested before they can be merged.
+    text: Access rules are tested on the pull request.
     note: image updates arrive the same way, opened by Renovate
   - actor: me
     text: I merge it.
