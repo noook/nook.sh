@@ -34,10 +34,12 @@ let ctx: CanvasRenderingContext2D
 let ink: Rgb = [0, 0, 0]
 let accent: Rgb = [0, 0, 0]
 let pointer: { x: number, y: number } | null = null
-let started = 0
+/** seconds the current texture has been moving */
+let elapsed = 0
+let tick = 0
 let last = 0
 let dirty = true
-const size = { w: 0, h: 0 }
+const size = { w: 0, h: 0, madeAt: 0 }
 
 // Theme colours arrive as oklch() and friends: paint one pixel to read them as RGB.
 function resolve(variable: string): Rgb {
@@ -48,41 +50,83 @@ function resolve(variable: string): Rgb {
   return [r, g, b]
 }
 
-// Start over: new texture, size or colours.
-function restart() {
-  const el = canvas.value
-  if (!el) return
+// Same texture, new colours or size: everything is painted again.
+function repaint() {
+  ink = resolve('--ui-text-highlighted')
+  accent = resolve('--ui-primary')
+  dirty = true
+}
+
+// The canvas is as tall as the screen with the phone's toolbar hidden, so
+// scrolling there doesn't resize it. Setting its size also wipes it.
+function fit(el: HTMLCanvasElement) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2)
-  size.w = window.innerWidth
-  size.h = window.innerHeight
+  size.w = el.clientWidth
+  size.h = el.clientHeight
   el.width = size.w * dpr
   el.height = size.h * dpr
   ctx = el.getContext('2d')!
   ctx.scale(dpr, dpr)
-  ink = resolve('--ui-text-highlighted')
-  accent = resolve('--ui-primary')
-  running = current.value?.create()
-  started = performance.now()
-  last = 0
-  dirty = true
+  repaint()
 }
 
+// A new texture from the start.
+function restart() {
+  const el = canvas.value
+  if (!el) return
+  fit(el)
+  running = current.value?.create()
+  size.madeAt = size.w
+  elapsed = 0
+  last = 0
+}
+
+function resize() {
+  const el = canvas.value
+  if (!el || (el.clientWidth === size.w && el.clientHeight === size.h)) return
+  // A turned tablet is another page: what was grown for the old one won't fit.
+  if (Math.abs(el.clientWidth - size.madeAt) > size.madeAt / 4) restart()
+  else fit(el)
+}
+
+// Browsers stop animation frames in a hidden tab, and the capped step means
+// a texture resumes where it was.
 useRafFn(() => {
+  const now = performance.now()
+  const step = Math.min(now - tick, 100)
+  tick = now
   const texture = current.value
   if (!running || !texture) return
-  const now = performance.now()
-  const animate = texture.moving && motion.value && reducedMotion.value !== 'reduce'
+  const still = !motion.value || reducedMotion.value === 'reduce'
+  const animate = texture.moving && !still
+  if (animate) elapsed += step / 1000
   if (!animate && !dirty) return
-  if (animate && !dirty && now - last < 33) return
+  // A few milliseconds of slack, or frame jitter halves the rate.
+  if (now - last < 1000 / (dirty ? 30 : texture.fps ?? 30) - 4) return
   last = now
+  const full = dirty
   dirty = false
-  // Without motion, a moving texture is frozen a little way in.
-  const t = animate ? (now - started) / 1000 : 4
+  const scene = {
+    ctx,
+    w: size.w,
+    h: size.h,
+    // Without motion, a moving texture is frozen a little way in.
+    t: animate ? elapsed : Math.max(elapsed, 4),
+    still,
+    // Asking for less motion also stops things following the cursor.
+    pointer: reducedMotion.value === 'reduce' ? null : pointer,
+    strength: strength.value,
+    ink,
+    accent,
+  }
   if (!texture.keeps) ctx.clearRect(0, 0, size.w, size.h)
-  const scene = { ctx, w: size.w, h: size.h, t, pointer, strength: strength.value, ink, accent }
+  else if (full) {
+    ctx.clearRect(0, 0, size.w, size.h)
+    running.repaint?.(scene)
+  }
   if (texture.keeps && !animate) {
     // A grown texture, without watching it grow.
-    for (let i = 1; i <= (texture.still ?? 400); i++) running.draw({ ...scene, t: i })
+    for (let i = 0; i < (texture.still ?? 400); i++) running.draw(scene)
   }
   else {
     running.draw(scene)
@@ -94,24 +138,34 @@ onMounted(() => {
   if (typeof asked === 'string') choice.value = asked
   restart()
 })
-useEventListener('resize', useDebounceFn(restart, 200))
-watch([choice, drawn, strength, motion, () => colorMode.value, () => appConfig.theme.preset], () => {
+useResizeObserver(canvas, useDebounceFn(resize, 200))
+// A still texture drawn before its font arrived (Jamo) is painted again.
+useEventListener(document.fonts, 'loadingdone', () => {
+  dirty = true
+})
+watch(() => current.value?.id, restart)
+watch([strength, motion, reducedMotion, () => colorMode.value, () => appConfig.theme.preset], () => {
   // The theme's CSS variables change after this tick.
-  setTimeout(restart, 80)
+  setTimeout(repaint, 80)
 })
 
-const move = (e: PointerEvent) => {
-  pointer = { x: e.clientX, y: e.clientY }
-  if (!current.value?.keeps) dirty = true
+function follow(at: { x: number, y: number } | null) {
+  pointer = at
+  if (!current.value?.inert) dirty = true
 }
+const move = (e: PointerEvent) => follow({ x: e.clientX, y: e.clientY })
 useEventListener('pointermove', move, { passive: true })
-useEventListener('pointerdown', (e: PointerEvent) => {
-  move(e)
-  if (!(e.target as HTMLElement).closest('a, button, input, pre, figure, p, li, h1, h2, h3')) running?.press?.(e.clientX, e.clientY)
+useEventListener('pointerdown', move, { passive: true })
+// A finger that lifts, or starts scrolling, leaves no cursor behind.
+useEventListener(['pointerup', 'pointercancel'], (e: PointerEvent) => {
+  if (e.pointerType === 'touch') follow(null)
 }, { passive: true })
-useEventListener(document, 'mouseleave', () => {
-  pointer = null
-  if (!current.value?.keeps) dirty = true
+useEventListener(document, 'mouseleave', () => follow(null))
+// `click`, so that scrolling on a phone doesn't play a move.
+useEventListener('click', (e: MouseEvent) => {
+  if ((e.target as HTMLElement).closest('a, button, input, label, aside, pre, figure, p, li, h1, h2, h3')) return
+  running?.press?.(e.clientX, e.clientY)
+  if (!current.value?.inert) dirty = true
 })
 </script>
 
@@ -120,18 +174,18 @@ useEventListener(document, 'mouseleave', () => {
     <canvas
       ref="canvas"
       aria-hidden="true"
-      class="pointer-events-none fixed inset-0 -z-10 size-full print:hidden"
+      class="pointer-events-none fixed top-0 left-0 -z-10 h-lvh w-full print:hidden"
       :class="calm ? 'mask-[linear-gradient(to_right,black,black_calc(50%-30rem),rgb(0_0_0/0.25)_calc(50%-22rem),rgb(0_0_0/0.25)_calc(50%+22rem),black_calc(50%+30rem),black)]' : ''"
     />
 
     <aside
       class="fixed right-2 bottom-2 z-50 max-w-[calc(100vw-1rem)] bg-default font-mono text-xs ring ring-accented shadow-lg print:hidden"
-      :class="open ? 'w-72' : ''"
+      :class="open ? 'w-80' : ''"
       aria-label="Background playground"
     >
       <button
         type="button"
-        class="flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-2 text-highlighted"
+        class="flex w-full cursor-pointer items-center justify-between gap-3 px-2 py-1.5 text-highlighted"
         :aria-expanded="open"
         @click="open = !open"
       >
@@ -143,36 +197,37 @@ useEventListener(document, 'mouseleave', () => {
       </button>
       <div
         v-if="open"
-        class="max-h-[70dvh] space-y-3 overflow-y-auto border-t border-default p-3"
+        class="max-h-[calc(100dvh-3rem)] space-y-2 overflow-y-auto border-t border-default p-2"
       >
-        <button
-          type="button"
-          class="flex w-full cursor-pointer items-center justify-center gap-2 py-1.5 ring-1"
-          :class="choice === 'random' ? 'bg-elevated text-highlighted ring-primary' : 'ring-default hover:ring-primary/60'"
-          @click="surprise"
-        >
-          <UIcon
-            name="i-lucide-dices"
-            class="size-4"
-          />
-          surprise me (new one each visit)
-        </button>
-        <div class="grid grid-cols-2 gap-1">
+        <div class="grid grid-cols-3 gap-1">
           <button
             v-for="t in [{ id: 'none', name: 'none (today)' }, ...textures]"
             :key="t.id"
             type="button"
-            class="cursor-pointer px-2 py-1.5 text-left ring-1"
+            class="cursor-pointer px-1.5 py-1 text-left ring-1"
             :class="choice === t.id ? 'bg-primary text-inverted ring-primary' : 'ring-default hover:ring-primary/60'"
             :aria-pressed="choice === t.id"
             @click="choice = t.id"
           >
             {{ t.name }}
           </button>
+          <button
+            type="button"
+            class="col-span-2 flex cursor-pointer items-center justify-center gap-1.5 py-1 ring-1"
+            :class="choice === 'random' ? 'bg-elevated text-highlighted ring-primary' : 'ring-default hover:ring-primary/60'"
+            title="A new one on each visit"
+            @click="surprise"
+          >
+            <UIcon
+              name="i-lucide-dices"
+              class="size-4"
+            />
+            surprise me
+          </button>
         </div>
         <p
           v-if="current"
-          class="text-muted"
+          class="min-h-8 text-muted"
         >
           {{ current.note }}
         </p>
@@ -181,7 +236,7 @@ useEventListener(document, 'mouseleave', () => {
             v-for="s in strengths"
             :key="s.label"
             type="button"
-            class="flex-1 cursor-pointer py-1 ring-1"
+            class="flex-1 cursor-pointer py-0.5 ring-1"
             :class="strength === s.value ? 'bg-elevated text-highlighted ring-primary' : 'text-muted ring-default'"
             :aria-pressed="strength === s.value"
             @click="strength = s.value"
@@ -189,22 +244,24 @@ useEventListener(document, 'mouseleave', () => {
             {{ s.label }}
           </button>
         </div>
-        <label class="flex cursor-pointer items-center gap-2 text-muted">
-          <input
-            v-model="motion"
-            type="checkbox"
-            class="accent-(--ui-primary)"
-          >
-          motion
-        </label>
-        <label class="flex cursor-pointer items-center gap-2 text-muted">
-          <input
-            v-model="calm"
-            type="checkbox"
-            class="accent-(--ui-primary)"
-          >
-          calmer behind the text (wide screens)
-        </label>
+        <div class="flex flex-wrap gap-x-4 gap-y-1 text-muted">
+          <label class="flex cursor-pointer items-center gap-1.5">
+            <input
+              v-model="motion"
+              type="checkbox"
+              class="accent-(--ui-primary)"
+            >
+            motion
+          </label>
+          <label class="hidden cursor-pointer items-center gap-1.5 lg:flex">
+            <input
+              v-model="calm"
+              type="checkbox"
+              class="accent-(--ui-primary)"
+            >
+            calmer behind text
+          </label>
+        </div>
         <div class="flex items-center gap-2 text-muted">
           theme <ThemePicker />
         </div>

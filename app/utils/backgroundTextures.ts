@@ -7,9 +7,11 @@ export interface Scene {
   ctx: CanvasRenderingContext2D
   w: number
   h: number
-  /** seconds since the texture started */
+  /** seconds the texture has been moving */
   t: number
   pointer: { x: number, y: number } | null
+  /** shown without motion (switched off, or reduced motion asked) */
+  still: boolean
   strength: number
   ink: Rgb
   accent: Rgb
@@ -21,22 +23,34 @@ export interface Texture {
   note: string
   /** redraws on its own, not only when the pointer moves */
   moving?: boolean
-  /** keeps what it has drawn between frames */
+  /** frames per second when moving, 30 unless set lower to save work */
+  fps?: number
+  /** ignores the pointer, so moving it redraws nothing */
+  inert?: boolean
+  /** adds to what is already drawn instead of starting each frame blank */
   keeps?: boolean
   /** frames to run at once when a kept texture is shown without motion */
   still?: number
-  create: () => { draw: (s: Scene) => void, press?: (x: number, y: number) => void }
+  create: () => {
+    draw: (s: Scene) => void
+    /** paint again everything a kept texture has drawn so far */
+    repaint?: (s: Scene) => void
+    press?: (x: number, y: number) => void
+  }
 }
 
 const rgba = ([r, g, b]: Rgb, a: number) => `rgba(${r},${g},${b},${Math.min(a, 1)})`
 
-// The same sequence on every redraw, so resizing doesn't reshuffle the page.
+// The same sequence on every redraw.
 function seeded(seed: number) {
   return () => {
     seed = (seed * 16807) % 2147483647
     return seed / 2147483647
   }
 }
+
+// A number that stays with a grid cell whatever the screen size.
+const noise = (x: number, y: number) => Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1
 
 const near = (s: Scene, x: number, y: number, radius: number) =>
   s.pointer ? Math.max(0, 1 - Math.hypot(x - s.pointer.x, y - s.pointer.y) / radius) : 0
@@ -45,6 +59,7 @@ const hanji: Texture = {
   id: 'hanji',
   name: 'Hanji paper',
   note: 'Mulberry paper: grain and long fibres. Still.',
+  inert: true,
   create() {
     let tile: HTMLCanvasElement | undefined
     let key = ''
@@ -86,8 +101,11 @@ const wind: Texture = {
   name: 'Wind dots',
   note: 'A dot grid that drifts, and parts around the cursor.',
   moving: true,
+  fps: 20,
   create: () => ({
     draw(s) {
+      // One fill per shade: thousands of separate fills are slow on a big screen.
+      const shades = new Map<string, Path2D>()
       for (let x = 11; x < s.w; x += 22) {
         for (let y = 11; y < s.h; y += 22) {
           const angle = Math.sin(x / 190 + s.t * 0.35) + Math.cos(y / 150 - s.t * 0.27) * 2
@@ -99,9 +117,16 @@ const wind: Texture = {
             dx += Math.cos(away) * n * 14
             dy += Math.sin(away) * n * 14
           }
-          s.ctx.fillStyle = rgba(n > 0.15 ? s.accent : s.ink, (0.09 + Math.abs(Math.cos(angle)) * 0.12 + n * 0.4) * s.strength)
-          s.ctx.fillRect(x + dx, y + dy, 2, 2)
+          const alpha = Math.round((0.09 + Math.abs(Math.cos(angle)) * 0.12 + n * 0.4) * 25) / 25
+          const colour = rgba(n > 0.15 ? s.accent : s.ink, alpha * s.strength)
+          let path = shades.get(colour)
+          if (!path) shades.set(colour, path = new Path2D())
+          path.rect(x + dx, y + dy, 2, 2)
         }
+      }
+      for (const [colour, path] of shades) {
+        s.ctx.fillStyle = colour
+        s.ctx.fill(path)
       }
     },
   }),
@@ -111,14 +136,16 @@ const changsal: Texture = {
   id: 'changsal',
   name: 'Window lattice',
   note: '창살, the lattice of a hanok window. The cursor is a lamp behind it.',
-  create: () => ({
-    draw(s) {
-      const size = 96
-      const a = size / 3
-      const b = size - a
-      const path = new Path2D()
-      for (let ox = 0; ox < s.w; ox += size) {
-        for (let oy = 0; oy < s.h; oy += size) {
+  create() {
+    const size = 96
+    const a = size / 3
+    const b = size - a
+    let path = new Path2D()
+    let built = ''
+    const build = (w: number, h: number) => {
+      path = new Path2D()
+      for (let ox = 0; ox < w; ox += size) {
+        for (let oy = 0; oy < h; oy += size) {
           path.rect(ox + a, oy + a, a, a)
           // Four arms turning round the middle square.
           for (const [x1, y1, x2, y2] of [[a, a, a, 0], [b, a, size, a], [b, b, b, size], [a, b, 0, b]] as const) {
@@ -128,20 +155,34 @@ const changsal: Texture = {
           path.rect(ox, oy, size, size)
         }
       }
-      s.ctx.lineWidth = 1
-      s.ctx.translate(0.5, 0.5)
-      s.ctx.strokeStyle = rgba(s.ink, 0.055 * s.strength)
-      s.ctx.stroke(path)
-      if (s.pointer) {
-        const lamp = s.ctx.createRadialGradient(s.pointer.x, s.pointer.y, 0, s.pointer.x, s.pointer.y, 280)
-        lamp.addColorStop(0, rgba(s.accent, 0.34 * s.strength))
-        lamp.addColorStop(1, rgba(s.accent, 0))
-        s.ctx.strokeStyle = lamp
+    }
+    return {
+      draw(s) {
+        if (built !== `${s.w}x${s.h}`) {
+          built = `${s.w}x${s.h}`
+          build(s.w, s.h)
+        }
+        s.ctx.lineWidth = 1
+        s.ctx.translate(0.5, 0.5)
+        s.ctx.strokeStyle = rgba(s.ink, 0.055 * s.strength)
         s.ctx.stroke(path)
-      }
-      s.ctx.translate(-0.5, -0.5)
-    },
-  }),
+        if (s.pointer) {
+          const lamp = s.ctx.createRadialGradient(s.pointer.x, s.pointer.y, 0, s.pointer.x, s.pointer.y, 280)
+          lamp.addColorStop(0, rgba(s.accent, 0.34 * s.strength))
+          lamp.addColorStop(1, rgba(s.accent, 0))
+          s.ctx.strokeStyle = lamp
+          // Only the lit square is stroked again.
+          s.ctx.save()
+          s.ctx.beginPath()
+          s.ctx.rect(s.pointer.x - 280, s.pointer.y - 280, 560, 560)
+          s.ctx.clip()
+          s.ctx.stroke(path)
+          s.ctx.restore()
+        }
+        s.ctx.translate(-0.5, -0.5)
+      },
+    }
+  },
 }
 
 const corners: Texture = {
@@ -151,13 +192,19 @@ const corners: Texture = {
   create: () => ({
     draw(s) {
       s.ctx.lineWidth = 1.25
+      const rest = new Path2D()
       for (let x = 18; x < s.w; x += 36) {
         for (let y = 18; y < s.h; y += 36) {
           const n = near(s, x, y, 220)
-          const to = s.pointer ? Math.atan2(s.pointer.y - y, s.pointer.x - x) + Math.PI / 4 : 0
+          if (!n || !s.pointer) {
+            rest.moveTo(x - 3, y - 3)
+            rest.lineTo(x + 3, y - 3)
+            rest.lineTo(x + 3, y + 3)
+            continue
+          }
           s.ctx.save()
           s.ctx.translate(x, y)
-          s.ctx.rotate(to * n)
+          s.ctx.rotate((Math.atan2(s.pointer.y - y, s.pointer.x - x) + Math.PI / 4) * n)
           s.ctx.strokeStyle = rgba(n > 0.2 ? s.accent : s.ink, (0.13 + n * 0.45) * s.strength)
           s.ctx.beginPath()
           s.ctx.moveTo(-3, -3)
@@ -167,6 +214,8 @@ const corners: Texture = {
           s.ctx.restore()
         }
       }
+      s.ctx.strokeStyle = rgba(s.ink, 0.13 * s.strength)
+      s.ctx.stroke(rest)
     },
   }),
 }
@@ -176,18 +225,18 @@ const jamo: Texture = {
   name: 'Jamo',
   note: 'Hangul letters, barely there. They light up near the cursor.',
   moving: true,
+  fps: 10,
   create() {
     const letters = [...'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎㅏㅓㅗㅜㅡㅣ']
     return {
       draw(s) {
-        const random = seeded(11)
         s.ctx.font = '500 14px "Spoqa Han Sans Neo", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif'
         s.ctx.textAlign = 'center'
         s.ctx.textBaseline = 'middle'
         for (let x = 24; x < s.w; x += 52) {
           for (let y = 24; y < s.h; y += 52) {
-            const letter = letters[Math.floor(random() * letters.length)]!
-            const phase = random() * 60
+            const letter = letters[Math.floor(noise(x, y) * letters.length)]!
+            const phase = noise(y, x) * 60
             const n = near(s, x, y, 180)
             // Each letter breathes once a minute, on its own beat.
             const blink = Math.max(0, 1 - Math.abs(((s.t + phase) % 60) - 3) / 3)
@@ -203,8 +252,9 @@ const jamo: Texture = {
 const baduk: Texture = {
   id: 'baduk',
   name: 'Baduk board',
-  note: '바둑: stones are placed one by one. Click on empty space to play yours.',
+  note: '바둑, with square stones placed one by one. Click on empty space to play yours.',
   moving: true,
+  fps: 12,
   create() {
     const gap = 34
     const life = 40
@@ -251,9 +301,9 @@ const baduk: Texture = {
         stones = stones.filter(p => s.t - p.born < life)
         for (const p of stones) {
           const age = s.t - p.born
-          const fade = Math.min(1, age * 2.5, (life - age) / 8)
+          const fade = s.still ? 1 : Math.min(1, age * 2.5, (life - age) / 8)
           s.ctx.beginPath()
-          s.ctx.arc(17.5 + p.col * gap, 17.5 + p.row * gap, 8, 0, Math.PI * 2)
+          s.ctx.rect(10.5 + p.col * gap, 10.5 + p.row * gap, 14, 14)
           if (p.black) {
             s.ctx.fillStyle = rgba(s.accent, 0.2 * fade * s.strength)
             s.ctx.fill()
@@ -271,24 +321,43 @@ const baduk: Texture = {
 const maehwa: Texture = {
   id: 'maehwa',
   name: 'Plum branches',
-  note: '매화 growing in from the edges, the antfu idea with blossoms. Grows once.',
+  note: '매화 growing in from the edges, the antfu idea with square blossoms. Grows once.',
   moving: true,
+  inert: true,
   keeps: true,
+  still: 400,
   create() {
     type Tip = { x: number, y: number, a: number, depth: number }
+    type Twig = [x1: number, y1: number, x2: number, y2: number, width: number]
     let tips: Tip[] | undefined
-    let last = 0
+    const twigs: Twig[] = []
+    const blossoms: [x: number, y: number][] = []
+    const twig = (s: Scene, [x1, y1, x2, y2, width]: Twig) => {
+      s.ctx.strokeStyle = rgba(s.ink, 0.17 * s.strength)
+      s.ctx.lineWidth = width
+      s.ctx.beginPath()
+      s.ctx.moveTo(x1, y1)
+      s.ctx.lineTo(x2, y2)
+      s.ctx.stroke()
+    }
+    // Four small squares round an empty middle.
+    const blossom = (s: Scene, [x, y]: [number, number]) => {
+      s.ctx.fillStyle = rgba(s.accent, 0.34 * s.strength)
+      for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) {
+        s.ctx.fillRect(x + dx * 3.5 - 1.75, y + dy * 3.5 - 1.75, 3.5, 3.5)
+      }
+    }
     return {
+      repaint(s) {
+        for (const t of twigs) twig(s, t)
+        for (const b of blossoms) blossom(s, b)
+      },
       draw(s) {
-        if (!tips) {
-          tips = [
-            { x: s.w + 5, y: s.h * (0.1 + Math.random() * 0.25), a: Math.PI, depth: 0 },
-            { x: -5, y: s.h * (0.55 + Math.random() * 0.3), a: 0, depth: 0 },
-            { x: s.w * (0.6 + Math.random() * 0.3), y: s.h + 5, a: -Math.PI / 2, depth: 0 },
-          ]
-        }
-        if (s.t - last < 0.03) return
-        last = s.t
+        tips ??= [
+          { x: s.w + 5, y: s.h * (0.1 + Math.random() * 0.25), a: Math.PI, depth: 0 },
+          { x: -5, y: s.h * (0.55 + Math.random() * 0.3), a: 0, depth: 0 },
+          { x: s.w * (0.6 + Math.random() * 0.3), y: s.h + 5, a: -Math.PI / 2, depth: 0 },
+        ]
         const grown: Tip[] = []
         for (const tip of tips) {
           if (Math.random() < 0.45) {
@@ -299,25 +368,16 @@ const maehwa: Texture = {
           const len = 4 + Math.random() * 10
           const x = tip.x + Math.cos(a) * len
           const y = tip.y + Math.sin(a) * len
-          s.ctx.strokeStyle = rgba(s.ink, 0.17 * s.strength)
-          s.ctx.lineWidth = Math.max(0.6, 2.4 - tip.depth * 0.07)
-          s.ctx.beginPath()
-          s.ctx.moveTo(tip.x, tip.y)
-          s.ctx.lineTo(x, y)
-          s.ctx.stroke()
+          twigs.push([tip.x, tip.y, x, y, Math.max(0.6, 2.4 - tip.depth * 0.07)])
+          twig(s, twigs.at(-1)!)
           const depth = tip.depth + 1
           const inside = x > -50 && x < s.w + 50 && y > -50 && y < s.h + 50
           const keep = inside && depth < 34 && Math.random() < (depth < 14 ? 0.97 : 0.86)
           if (keep) grown.push({ x, y, a, depth })
           if (keep && tips.length < 90 && Math.random() < 0.16) grown.push({ x, y, a: a + (Math.random() < 0.5 ? -1 : 1), depth: depth + 5 })
           if (!keep && inside) {
-            // Five round petals where a twig ends.
-            s.ctx.fillStyle = rgba(s.accent, 0.3 * s.strength)
-            for (let i = 0; i < 5; i++) {
-              s.ctx.beginPath()
-              s.ctx.arc(x + Math.cos(i * 1.2566) * 3.2, y + Math.sin(i * 1.2566) * 3.2, 2.3, 0, Math.PI * 2)
-              s.ctx.fill()
-            }
+            blossoms.push([x, y])
+            blossom(s, [x, y])
           }
         }
         tips = grown
@@ -331,6 +391,7 @@ const truchet: Texture = {
   name: 'Hex pipes',
   note: 'Hexagon tiles whose arcs join up. They turn now and then; click to turn one.',
   moving: true,
+  fps: 20,
   create() {
     const R = 30
     const W = R * Math.sqrt(3)
@@ -358,27 +419,33 @@ const truchet: Texture = {
           if (key) tile(key).to++
         }
         s.ctx.lineWidth = 1
+        // Every tile away from the cursor is stroked in one go.
+        const rest = new Path2D()
         for (let row = 0; row * R * 1.5 < s.h + R; row++) {
           for (let col = 0; col * W < s.w + W; col++) {
             const cx = col * W + (row % 2 ? W / 2 : 0)
             const cy = row * R * 1.5
             const v = tile(`${col},${row}`)
-            v.at += (v.to - v.at) * 0.12
+            v.at += (v.to - v.at) * (s.still ? 1 : 0.18)
             const n = near(s, cx, cy, 200)
-            s.ctx.strokeStyle = rgba(n > 0.2 ? s.accent : s.ink, (0.085 + n * 0.3) * s.strength)
-            s.ctx.beginPath()
+            const path = n ? new Path2D() : rest
             for (const k of [0, 2, 4]) {
               // An arc round a corner of the hexagon, from one edge's middle to the next.
               const a = (k + v.at) * Math.PI / 3
               const vx = cx + Math.cos(a + Math.PI / 6) * R
               const vy = cy + Math.sin(a + Math.PI / 6) * R
               const from = a + Math.PI * 5 / 6
-              s.ctx.moveTo(vx + Math.cos(from) * R / 2, vy + Math.sin(from) * R / 2)
-              s.ctx.arc(vx, vy, R / 2, from, from + Math.PI * 2 / 3)
+              path.moveTo(vx + Math.cos(from) * R / 2, vy + Math.sin(from) * R / 2)
+              path.arc(vx, vy, R / 2, from, from + Math.PI * 2 / 3)
             }
-            s.ctx.stroke()
+            if (n) {
+              s.ctx.strokeStyle = rgba(n > 0.2 ? s.accent : s.ink, (0.085 + n * 0.3) * s.strength)
+              s.ctx.stroke(path)
+            }
           }
         }
+        s.ctx.strokeStyle = rgba(s.ink, 0.085 * s.strength)
+        s.ctx.stroke(rest)
       },
     }
   },
@@ -389,41 +456,57 @@ const maze: Texture = {
   name: 'Maze',
   note: '미로, carved in front of you. Right angles only, a new one each time.',
   moving: true,
+  inert: true,
   keeps: true,
-  still: 1500,
+  still: 2500,
   create() {
     const gap = 24
-    let seen: Set<number> | undefined
-    const stack: [number, number][] = []
+    type Cell = [col: number, row: number]
+    const seen = new Set<string>()
+    const walls: { from: Cell, to: Cell, mix: number }[] = []
+    let stack: Cell[] = []
+    let size = ''
+    const carve = (s: Scene, { from, to, mix }: typeof walls[number]) => {
+      // From the accent on the left to the text colour on the right.
+      const colour = s.accent.map((v, i) => Math.round(v + (s.ink[i]! - v) * mix)) as Rgb
+      s.ctx.lineWidth = 1
+      s.ctx.strokeStyle = rgba(colour, 0.14 * s.strength)
+      s.ctx.beginPath()
+      s.ctx.moveTo(from[0] * gap + 12.5, from[1] * gap + 12.5)
+      s.ctx.lineTo(to[0] * gap + 12.5, to[1] * gap + 12.5)
+      s.ctx.stroke()
+    }
     return {
+      repaint(s) {
+        for (const wall of walls) carve(s, wall)
+      },
       draw(s) {
         const cols = Math.ceil(s.w / gap)
         const rows = Math.ceil(s.h / gap)
-        if (!seen) {
-          const start: [number, number] = [Math.floor(Math.random() * cols), 0]
-          seen = new Set([start[0]])
+        if (!seen.size) {
+          const start: Cell = [Math.floor(Math.random() * cols), 0]
+          seen.add(start.join())
           stack.push(start)
         }
-        s.ctx.lineWidth = 1
-        for (let step = 0; step < 8 && stack.length; step++) {
+        // A bigger screen than before: carry on from what is there.
+        else if (size !== `${cols},${rows}`) {
+          stack = [...seen].map(key => key.split(',').map(Number) as Cell)
+        }
+        size = `${cols},${rows}`
+        for (let step = 0; step < 8 && stack.length;) {
           const [c, r] = stack.at(-1)!
-          const open = ([[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]] as [number, number][])
-            .filter(([x, y]) => x >= 0 && x < cols && y >= 0 && y < rows && !seen!.has(y * cols + x))
+          const open = ([[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]] as Cell[])
+            .filter(([x, y]) => x >= 0 && x < cols && y >= 0 && y < rows && !seen.has(`${x},${y}`))
           const to = open[Math.floor(Math.random() * open.length)]
           if (!to) {
             stack.pop()
             continue
           }
-          seen.add(to[1] * cols + to[0])
+          seen.add(to.join())
           stack.push(to)
-          // From the accent on the left to the text colour on the right.
-          const m = Math.min(1, c / cols)
-          const colour = s.accent.map((v, i) => Math.round(v + (s.ink[i]! - v) * m)) as Rgb
-          s.ctx.strokeStyle = rgba(colour, 0.14 * s.strength)
-          s.ctx.beginPath()
-          s.ctx.moveTo(c * gap + 12.5, r * gap + 12.5)
-          s.ctx.lineTo(to[0] * gap + 12.5, to[1] * gap + 12.5)
-          s.ctx.stroke()
+          walls.push({ from: [c, r], to, mix: Math.min(1, c / cols) })
+          carve(s, walls.at(-1)!)
+          step++
         }
       },
     }
@@ -433,7 +516,7 @@ const maze: Texture = {
 const sansu: Texture = {
   id: 'sansu',
   name: 'Mountains',
-  note: '산수: ridge lines and a moon, different each time. They shift with the cursor.',
+  note: '산수: ridge lines and a ㄱㄴ moon, different each time. They shift with the cursor.',
   create() {
     // Midpoint displacement: halve each segment and push the middle up or down.
     const ridge = (rough: number) => {
@@ -448,11 +531,20 @@ const sansu: Texture = {
     return {
       draw(s) {
         const lean = s.pointer ? s.pointer.x / s.w - 0.5 : 0
-        s.ctx.lineWidth = 1
+        // The moon is the logo's two corners.
+        const mx = s.w * moon - lean * 8
+        const my = s.h * 0.2
+        s.ctx.lineWidth = 1.5
         s.ctx.strokeStyle = rgba(s.accent, 0.3 * s.strength)
         s.ctx.beginPath()
-        s.ctx.arc(s.w * moon - lean * 8, s.h * 0.2, 34, 0, Math.PI * 2)
+        s.ctx.moveTo(mx + 4, my - 30)
+        s.ctx.lineTo(mx + 30, my - 30)
+        s.ctx.lineTo(mx + 30, my - 4)
+        s.ctx.moveTo(mx - 4, my + 30)
+        s.ctx.lineTo(mx - 30, my + 30)
+        s.ctx.lineTo(mx - 30, my + 4)
         s.ctx.stroke()
+        s.ctx.lineWidth = 1
         ridges.forEach((points, i) => {
           const base = s.h * (0.62 + i * 0.085)
           s.ctx.beginPath()
@@ -479,32 +571,51 @@ const river: Texture = {
   name: 'River',
   note: 'Short strokes following an invisible current. The cursor stirs it.',
   moving: true,
-  keeps: true,
-  still: 90,
   create() {
-    let drops: { x: number, y: number, age: number }[] | undefined
+    // Each drop keeps its own tail: fading the whole canvas instead leaves a
+    // smudge that never quite clears.
+    const length = 32
+    type Drop = { trail: [number, number][], age: number }
+    let drops: Drop[] | undefined
     return {
       draw(s) {
-        const spawn = () => ({ x: Math.random() * s.w, y: Math.random() * s.h, age: Math.random() * 120 })
-        drops ??= Array.from({ length: Math.round(s.w * s.h / 5000) }, spawn)
-        // Old strokes fade out.
-        s.ctx.globalCompositeOperation = 'destination-out'
-        s.ctx.fillStyle = 'rgba(0,0,0,0.045)'
-        s.ctx.fillRect(0, 0, s.w, s.h)
-        s.ctx.globalCompositeOperation = 'source-over'
-        s.ctx.lineWidth = 1
+        const spawn = (): Drop => ({ trail: [[Math.random() * s.w, Math.random() * s.h]], age: Math.random() * 90 })
+        const flow = () => drops!.forEach((p, i) => {
+          const [px, py] = p.trail.at(-1)!
+          // A tired drop stops, and its tail runs out before it starts again.
+          if (++p.age > 120 || px < 0 || py < 0 || px > s.w || py > s.h) {
+            p.trail.shift()
+            if (!p.trail.length) drops![i] = spawn()
+            return
+          }
+          let a = (Math.sin(px / 260 + s.t * 0.05) + Math.cos(py / 190) + Math.sin((px + py) / 340)) * 1.6
+          const n = near(s, px, py, 160)
+          if (n && s.pointer) a += n * (Math.atan2(py - s.pointer.y, px - s.pointer.x) + Math.PI / 2 - a)
+          p.trail.push([px + Math.cos(a) * 1.8, py + Math.sin(a) * 1.8])
+          if (p.trail.length > length) p.trail.shift()
+        })
+        if (!drops) {
+          drops = Array.from({ length: Math.round(s.w * s.h / 5000) }, spawn)
+          for (let i = 0; i < length; i++) flow()
+        }
+        else if (!s.still) {
+          flow()
+        }
+        // Four steps of fading from the tail to the head, in two colours.
+        const paths = Array.from({ length: 8 }, () => new Path2D())
         drops.forEach((p, i) => {
-          let a = (Math.sin(p.x / 260 + s.t * 0.05) + Math.cos(p.y / 190) + Math.sin((p.x + p.y) / 340)) * 1.6
-          const n = near(s, p.x, p.y, 160)
-          if (n && s.pointer) a += n * (Math.atan2(p.y - s.pointer.y, p.x - s.pointer.x) + Math.PI / 2 - a)
-          const x = p.x + Math.cos(a) * 1.8
-          const y = p.y + Math.sin(a) * 1.8
-          s.ctx.strokeStyle = rgba(i % 9 ? s.ink : s.accent, 0.16 * s.strength)
-          s.ctx.beginPath()
-          s.ctx.moveTo(p.x, p.y)
-          s.ctx.lineTo(x, y)
-          s.ctx.stroke()
-          Object.assign(p, ++p.age > 120 || x < 0 || y < 0 || x > s.w || y > s.h ? { ...spawn(), age: 0 } : { x, y })
+          const colour = i % 9 ? 0 : 4
+          const skipped = length - p.trail.length
+          for (let j = 1; j < p.trail.length; j++) {
+            const path = paths[colour + Math.floor((skipped + j) * 4 / length)]!
+            path.moveTo(...p.trail[j - 1]!)
+            path.lineTo(...p.trail[j]!)
+          }
+        })
+        s.ctx.lineWidth = 1
+        paths.forEach((path, i) => {
+          s.ctx.strokeStyle = rgba(i < 4 ? s.ink : s.accent, 0.16 * ((i % 4) + 1) / 4 * s.strength)
+          s.ctx.stroke(path)
         })
       },
     }
@@ -516,6 +627,7 @@ const life: Texture = {
   name: 'Game of life',
   note: 'Conway’s cells as tiny ㅁ. Click on empty space to seed some.',
   moving: true,
+  fps: 15,
   create() {
     const gap = 16
     let cells = new Set<string>()
@@ -526,7 +638,9 @@ const life: Texture = {
     const seed = (x: number, y: number, r: number) => {
       for (let i = -r; i <= r; i++) {
         for (let j = -r; j <= r; j++) {
-          if (Math.random() < 0.45) cells.add(`${x + i},${y + j}`)
+          if (Math.random() >= 0.45) continue
+          cells.add(`${x + i},${y + j}`)
+          age.set(`${x + i},${y + j}`, 1)
         }
       }
     }
@@ -559,7 +673,7 @@ const life: Texture = {
               age.delete(key)
               continue
             }
-            age.set(key, v * 0.9)
+            age.set(key, v * 0.8)
           }
           const [x, y] = key.split(',').map(Number) as [number, number]
           const n = near(s, x * gap, y * gap, 160)
