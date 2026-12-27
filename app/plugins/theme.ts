@@ -5,6 +5,9 @@ export default defineNuxtPlugin({
   setup() {
     const appConfig = useAppConfig()
 
+    // Lets CSS tell the themes apart.
+    useHead({ htmlAttrs: { 'data-theme': () => appConfig.theme.preset } })
+
     if (import.meta.client) {
       // A preset that was removed since the last visit matches nothing,
       // which leaves the default in place.
@@ -29,6 +32,7 @@ export default defineNuxtPlugin({
               var stored = localStorage.getItem('${THEME_STORAGE_KEY}');
               var preset = presets.find(function (p) { return p.name === stored });
               if (!preset) return;
+              document.documentElement.dataset.theme = preset.name;
               var colors = document.querySelector('style#nuxt-ui-colors');
               var swap = function (css, type, from, to) {
                 return css.replace(
