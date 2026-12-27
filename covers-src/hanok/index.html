@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>hanok cover</title>
+<!--
+  Cover for content/projects/hanok.md. House layout on the left; on the right,
+  the homelab as a model of a hanok: an open front door (public), an indigo side
+  door (private), and the CI shed on a base of its own.
+  The drawing is made by hanok.js; every colour is a variable below, so day and
+  night share one geometry. --night fades the lamps and their light in.
+  ?theme=light | ?theme=dark — render with ../render.mjs
+-->
+<meta name="cover-out" content="projects/hanok">
+<link rel="stylesheet" href="../_shared/cover.css">
+<style>
+  @font-face {
+    font-family: 'Spoqa Han Sans Neo';
+    src: url('../../public/fonts/spoqa-han-sans-neo-korean-700-normal.woff2') format('woff2');
+    font-weight: 700;
+  }
+
+  :root {
+    --accent: #6366f1; --value: #4f46e5; --night: 0; --day: 1;
+    --ground: #ebe6da; --ground-l: #d9d2c1; --ground-r: #c9c1af; --path: #fffdf6;
+    --stone: #d9d8d6; --stone-l: #b9babd; --stone-r: #9a9ca3;
+    --roof: #39415f; --rib: #5a6489; --roof-r: #2c3350; --rib-r: #465076;
+    --cap: #7c87ae; --ridge: #262c46; --ridge-hi: #e8ebf7; --fascia: #7a4a30; --gable: #e9dcc4;
+    --wood: #7d4a2f; --wood-r: #5a3322; --wall: #f6efe0; --wall-r: #e2d7c1;
+    --paper: #fffaf0; --paper-top: #f3e9d6; --lattice: #7d4a2f;
+    --room: #6b4029; --room-floor: #c08a5e; --room-back: #f3e3c4;
+    --door: #6366f1; --door-line: #4338ca; --knob: #e8ebf7; --side-path: #8b8ff5;
+    --plank: #ad9884; --plank-r: #8b7863; --plank-line: #6f5e4c; --plank-door: #5a3322; --window: #5b6a92;
+    --jar: #6d4030; --jar-hi: #9a6048; --lantern-a: #d9534a; --lantern-b: #4f46e5;
+    --shade: rgba(38, 30, 60, .3); --cast: rgba(52, 46, 90, .2); --drop: rgba(60, 60, 95, .26);
+  }
+  :root[data-theme='dark'] {
+    --accent: #818cf8; --value: #a5b4fc; --night: 1; --day: 0;
+    --ground: #252850; --ground-l: #181a38; --ground-r: #2f3364; --path: #4a4f86;
+    --stone: #535988; --stone-l: #3a3f69; --stone-r: #2a2e52;
+    --roof: #1f2447; --rib: #384070; --roof-r: #171a38; --rib-r: #2a3058;
+    --cap: #5a64a0; --ridge: #11142c; --ridge-hi: #8d97d8; --fascia: #5a3426; --gable: #41323c;
+    --wood: #4a2b22; --wood-r: #2c1b1f; --wall: #6a5148; --wall-r: #3a3150;
+    --paper: #ffd27a; --paper-top: #f5a742; --lattice: #4a2718;
+    --room: #c9772c; --room-floor: #f6b552; --room-back: #fff0c2;
+    --door: #6366f1; --door-line: #3730a3; --knob: #e0e7ff; --side-path: #7a80f3;
+    --plank: #4a4460; --plank-r: #35304a; --plank-line: #262236; --plank-door: #1f1a2a; --window: #ffc866;
+    --jar: #3b2830; --jar-hi: #7a4b40; --lantern-a: #ff9a6b; --lantern-b: #8b93ff;
+    --shade: rgba(14, 10, 34, .42); --cast: rgba(6, 7, 24, .38); --drop: rgba(0, 0, 0, .5);
+  }
+
+  .title { top: 248px; }
+  .title i {
+    margin-left: 0.3em;
+    font: 700 0.92em/1 'Spoqa Han Sans Neo', sans-serif; letter-spacing: 0;
+    color: var(--accent);
+  }
+  .lede { top: 384px; }
+  .caption { color: var(--value); }
+
+  .art { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+  .art .lit { opacity: var(--night); }
+  .art .sun { opacity: var(--day); }
+  .art .add { mix-blend-mode: screen; }
+</style>
+<script>
+  document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme')
+    ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+</script>
+</head>
+<body>
+  <svg class="art" id="art" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
+  <div class="rule"></div>
+
+  <div class="left">
+    <div class="at kicker">HOMELAB · PROJECT</div>
+    <div class="at title">hanok<i lang="ko">한옥</i></div>
+    <div class="at lede">
+      my homelab, written down:<br>
+      every room is <b>a folder</b>,<br>
+      and CI sleeps in the shed
+    </div>
+    <div class="at caption">rebuilt from git, not from memory</div>
+  </div>
+
+  <div class="tag">hanok</div>
+  <script src="hanok.js"></script>
+</body>
+</html>
