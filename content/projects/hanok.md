@@ -10,8 +10,8 @@ tags:
   - cloudflare
 type: code
 status: "in use"
-# image: "/images/projects/hanok/cover-light.png"
-# imageDark: "/images/projects/hanok/cover-dark.png"
+image: "/images/projects/hanok/cover-light.png"
+imageDark: "/images/projects/hanok/cover-dark.png"
 draft: true
 ---
 
