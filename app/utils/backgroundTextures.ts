@@ -21,6 +21,8 @@ export interface Texture {
   id: string
   name: string
   note: string
+  /** composed for one screen, so it stays put whatever the scroll setting */
+  screen?: boolean
   /** redraws on its own, not only when the pointer moves */
   moving?: boolean
   /** frames per second when moving, 30 unless set lower to save work */
@@ -320,6 +322,7 @@ const baduk: Texture = {
 
 const maehwa: Texture = {
   id: 'maehwa',
+  screen: true,
   name: 'Plum branches',
   note: '매화 growing in from the edges, the antfu idea with square blossoms. Grows once.',
   moving: true,
@@ -515,8 +518,9 @@ const maze: Texture = {
 
 const sansu: Texture = {
   id: 'sansu',
+  screen: true,
   name: 'Mountains',
-  note: '산수: ridge lines and a ㄱㄴ moon, different each time. They shift with the cursor.',
+  note: '산수: ridge lines and a moon, different each time. They shift with the cursor.',
   create() {
     // Midpoint displacement: halve each segment and push the middle up or down.
     const ridge = (rough: number) => {
@@ -531,20 +535,14 @@ const sansu: Texture = {
     return {
       draw(s) {
         const lean = s.pointer ? s.pointer.x / s.w - 0.5 : 0
-        // The moon is the logo's two corners.
-        const mx = s.w * moon - lean * 8
+        // On a phone it rises at the edge, clear of the heading.
+        const mx = s.w < 640 ? s.w - 6 : s.w * moon - lean * 8
         const my = s.h * 0.2
-        s.ctx.lineWidth = 1.5
+        s.ctx.lineWidth = 1
         s.ctx.strokeStyle = rgba(s.accent, 0.3 * s.strength)
         s.ctx.beginPath()
-        s.ctx.moveTo(mx + 4, my - 30)
-        s.ctx.lineTo(mx + 30, my - 30)
-        s.ctx.lineTo(mx + 30, my - 4)
-        s.ctx.moveTo(mx - 4, my + 30)
-        s.ctx.lineTo(mx - 30, my + 30)
-        s.ctx.lineTo(mx - 30, my + 4)
+        s.ctx.arc(mx, my, 30, 0, Math.PI * 2)
         s.ctx.stroke()
-        s.ctx.lineWidth = 1
         ridges.forEach((points, i) => {
           const base = s.h * (0.62 + i * 0.085)
           s.ctx.beginPath()
