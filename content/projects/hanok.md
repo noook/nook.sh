@@ -12,7 +12,7 @@ type: code
 status: "in use"
 image: "/images/projects/hanok/cover-light.png"
 imageDark: "/images/projects/hanok/cover-dark.png"
-draft: true
+draft: false
 ---
 
 I've been hosting things at home since 2016. None of it was planned: every new idea needed somewhere to run, and the nearest computer was mine.
