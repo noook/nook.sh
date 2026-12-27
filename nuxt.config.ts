@@ -13,8 +13,13 @@
 //
 // Set here, at the top of the config, because @nuxt/content reads it while
 // loading content.config.ts, in this same process.
-if (process.env.WORKERS_CI_DEFAULT_BRANCH === 'false') {
-  const branch = process.env.WORKERS_CI_BRANCH || process.env.WORKERS_CI_COMMIT_SHA || 'preview'
+//
+// A preview is a Workers Builds build of any branch but main. It is read from
+// WORKERS_CI_BRANCH, which Cloudflare injects into every build. An unknown
+// branch (local build, manual deploy) counts as production: drafts hidden.
+const branch = process.env.WORKERS_CI_BRANCH
+const isPreview = !!branch && branch !== 'main'
+if (isPreview) {
   const slug = branch.toLowerCase().replace(/\W+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40)
   process.env.NUXT_CONTENT_TABLE_PREFIX = `_preview_${slug}_`
 }
@@ -86,29 +91,15 @@ export default defineNuxtConfig({
 
   // Baked at build time (not a runtime env read - Cloudflare Workers Builds
   // only exposes these vars to the build step, not to the deployed Worker's
-  // runtime). WORKERS_CI_DEFAULT_BRANCH is Cloudflare's own signal for
-  // "this build is the production branch" ("true") vs a preview build for
-  // any other branch ("false") - see
-  // https://developers.cloudflare.com/workers/ci-cd/builds/configuration/#environment-variables
-  //
-  // Deliberately safe-by-default: showDrafts is true ONLY when Cloudflare
-  // explicitly tells us this is a known Workers Builds preview build
-  // (WORKERS_CI_DEFAULT_BRANCH === 'false'). Every other case - including
-  // unset - defaults to hidden. This var is only ever set when the build
-  // runs through Workers Builds' git integration; any build/deploy outside
-  // that path (a manual `wrangler deploy` from a laptop, a CI job that
-  // isn't Workers Builds, etc.) never has it set at all, and an unset var
-  // must NOT be treated the same as a known preview build - that previously
-  // let a real production deploy through this path serve every draft and
-  // mock post/project live on nook.sh (checked against `!== 'true'`, which
-  // defaults to *visible*). Local `nuxt dev` doesn't depend on this flag at
-  // all - see the separate `import.meta.dev` bypass in
+  // runtime). showDrafts is safe-by-default: true only for a known preview
+  // build, see isPreview above. Local `nuxt dev` doesn't depend on this flag
+  // at all - see the separate `import.meta.dev` bypass in
   // app/pages/{blog,posts/[...slug],projects/index,projects/[...slug]}.vue,
   // which already shows everything (including mocks) unconditionally.
   // See content.config.ts for the always-on sitemap exclusion.
   runtimeConfig: {
     public: {
-      showDrafts: process.env.WORKERS_CI_DEFAULT_BRANCH === 'false',
+      showDrafts: isPreview,
     },
   },
 
