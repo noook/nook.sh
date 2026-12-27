@@ -43,6 +43,12 @@ export default defineNuxtConfig({
 
   devtools: { enabled: true },
 
+  // Code blocks are only coloured for the languages loaded here, on top of
+  // @nuxtjs/mdc's short default list (which has `yml` but not `yaml`).
+  content: {
+    build: { markdown: { highlight: { langs: ['json', 'yaml'] } } },
+  },
+
   app: {
     head: {
       titleTemplate: '%s — Neil Richter',

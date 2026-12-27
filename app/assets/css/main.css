@@ -63,3 +63,13 @@
     font-family: var(--font-heading);
   }
 }
+
+/* In ink the accent is the text colour, so a link in a sentence looked like
+   any other bold word. Give it an underline before it is hovered. */
+html[data-theme='ink'] .nook-link {
+  border-bottom-color: color-mix(in oklab, var(--ui-primary) 45%, transparent);
+}
+
+html[data-theme='ink'] .nook-link:hover {
+  border-bottom-color: var(--ui-primary);
+}
