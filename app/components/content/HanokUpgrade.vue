@@ -1,9 +1,7 @@
 <script setup lang="ts">
-// A machine as a character sheet: what was upgraded, and optionally the one
-// stat that can't be, shown as a full bar.
+// A machine as a character sheet: what it had, and what it has now.
 type Row = { label: string, before: string, after: string }
-type Gauge = { label: string, text: string }
-const props = defineProps<{ name: string, price?: string, rows: Row[], gauge?: Gauge, caption?: string }>()
+const props = defineProps<{ name: string, price?: string, rows: Row[], caption?: string }>()
 </script>
 
 <template>
@@ -39,28 +37,6 @@ const props = defineProps<{ name: string, price?: string, rows: Row[], gauge?: G
         </dd>
         <dd class="bg-primary/10 px-2 py-1.5 text-center text-primary ring-1 ring-primary/60">
           {{ r.after }}
-        </dd>
-      </div>
-      <div
-        v-if="props.gauge"
-        class="grid grid-cols-[3.5rem_1fr] items-center gap-2 pt-1 font-mono text-xs"
-      >
-        <dt class="text-muted">
-          {{ props.gauge.label }}
-        </dt>
-        <dd>
-          <span
-            aria-hidden="true"
-            class="flex gap-0.5"
-          >
-            <span
-              v-for="n in 20"
-              :key="n"
-              class="h-4 flex-1"
-              :class="n > 16 ? 'bg-error' : 'bg-primary'"
-            />
-          </span>
-          <span class="mt-1 block text-error">{{ props.gauge.text }}</span>
         </dd>
       </div>
     </dl>

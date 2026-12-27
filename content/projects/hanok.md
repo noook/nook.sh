@@ -20,41 +20,40 @@ I've been hosting things at home since 2016. None of it was planned: every new i
 ::hanok-timeline
 ---
 stops:
-  - when: "2016"
+  - year: "2016"
     title: A Raspberry Pi
-    note: An FTP server, then an ownCloud.
+    text: "It started as an FTP server, became an ownCloud, then a small web server for the screenshots I sent from ShareX. A plain HTML portfolio ended up on it too."
     icon: i-lucide-cpu
-  - when: "2017 to 2020"
+  - year: "2017"
     title: School projects, live
-    note: So the examiner could try them.
+    text: "They didn't have to be online, and the school couldn't ask us to pay for hosting. I put mine up anyway, up to 2020, so the examiner could try them for real. It also makes a good impression."
     icon: i-lucide-graduation-cap
-  - when: "December 2018"
-    title: My screenshots get their own tool
-    note: screenshot-hook, written in Go, feeding a small web server.
+  - year: "2018"
+    title: A tool for my screenshots
+    text: "A Go course gave us a free topic, as long as it used two or three things from the language. I wrote the thing that receives my screenshots:"
+    link: { text: screenshot-hook, url: "https://github.com/noook/screenshot-hook" }
     icon: i-lucide-camera
-  - when: "2019"
+  - year: "2019"
     title: A Discord bot
-    note: 44 questions to find your MBTI type. It reached 500+ servers.
+    text: "44 questions to find your MBTI type. It reached more than 500 servers."
     icon: i-lucide-bot
-  - when: "Late 2024"
+  - year: "2024"
     title: A second-hand mini PC
-    note: The ThinkCentre that still runs everything.
+    text: "Late in the year, a used ThinkCentre arrived, to find out if I still enjoyed hosting things. It's the machine that runs everything today."
     icon: i-lucide-server
     accent: true
-  - when: "August 2025"
+  - year: "2025"
     title: A fire takes the city offline
-    note: 21 days without internet.
+    text: "Late August: 21 days without internet, with our company's demos on the box at home."
     icon: i-lucide-flame
     trouble: true
-  - when: "October 2026"
+  - year: "2026"
     title: hanok gets its first commit
-    note: The homelab, written down.
+    text: "23 October: the homelab, written down. That same evening, GitHub had stopped running Plouf's tests."
     icon: i-lucide-house
     accent: true
 ---
 ::
-
-There was a plain HTML portfolio in there too. The screenshot tool, [screenshot-hook](https://github.com/noook/screenshot-hook), started as a project for a Go course: free topic, as long as it used two or three things from the language. The school projects didn't have to be online at all. I put them there anyway so the examiner could try them for real, which also makes a good impression.
 
 hanok is where that hobby lives today. A *hanok* (한옥) is a traditional Korean house, and this one is a repo: the config of my homelab, written down so I can rebuild it, and public so friends can borrow from it. It's at [noook/hanok](https://github.com/noook/hanok).
 
@@ -73,10 +72,6 @@ rows:
   - label: Disk
     before: SATA 256 GB
     after: NVMe 1 TB
-gauge:
-  label: CPU
-  text: "4 cores. Maxed out, and throttling."
-caption: "Plouf, the CI and an AI agent all share them."
 ---
 ::
 
@@ -86,7 +81,23 @@ Early on, Madami moved in. It's a platform for associations, there were two of u
 
 Then a fire cut the internet of our whole city for 21 days, and our demos went with it. We moved everything in a hurry to a proper server, one we paid for.
 
-It took about a year and a half for the experiment to really pay off. Today the little box runs [Plouf](/projects/plouf), the tests of my private projects, and an AI agent that works for maybe half of every day. It's maxed out.
+For about a year and a half the box had an easy life: I didn't have much that needed it at full capacity. Then came [Plouf](/projects/plouf), its tests, and an AI agent that works for maybe half of every day. Now it's maxed out and throttling, and it's the processor that gives up first. Linux keeps count of how long something sat waiting for each resource:
+
+::diagram-bars
+---
+title: Share of the time something was waiting for it
+unit: "%"
+bars:
+  - label: CPU 13%
+    value: 13
+    highlight: true
+  - label: disk 0.6%
+    value: 0.6
+  - label: RAM 0.02%
+    value: 0.02
+caption: "Over 29 days, read on 24 December. The CPU sat at 73 °C under a moderate load."
+---
+::
 
 ## Building the house
 
@@ -224,32 +235,123 @@ after:
 
 With other people relying on it, a typo in the access rules isn't only my problem anymore. So the rules are a file in the repo like everything else: a pull request tests them, and merging applies them.
 
-It also means I want to know when something breaks before someone tells me. One Grafana watches the whole house, collects every container's logs, and messages me on Telegram when something needs me.
+It also means I want to know when something breaks before someone tells me. One Grafana watches the whole house. A project plugs into it from its own repository, with a couple of labels, and never has to touch the house's config:
+
+::diagram-flow
+---
+steps:
+  - label: A container
+    note: says what to collect, in its labels
+  - label: Grafana
+    note: metrics, logs and traces, with each project's own dashboards
+    accent: true
+  - label: Telegram
+    note: a message when something needs me
+---
+::
 
 ## The housemate
 
-The busiest resident isn't a website. It's [Hermes](https://hermes-agent.nousresearch.com), an AI agent with a corner of the machine to itself. I hand it chores and code, it opens pull requests, and it reads and writes the same Obsidian notes I do. The model runs elsewhere, but everything it does (builds, tests, a headless browser) runs on my four cores.
+The busiest resident isn't a website. It's [Hermes](https://hermes-agent.nousresearch.com), an AI agent with a corner of the machine to itself. I hand it chores and code, it opens pull requests, and it reads and writes the same Obsidian notes I do, which are synced encrypted end to end. It has no key to the secrets. The model runs elsewhere, but everything it does (builds, tests, a headless browser) runs on my four cores.
 
 It's also one more reason for writing the house down: an agent can't help with a setup it can't see.
 
 ## The noisy tenant
 
-The other heavy user lives in the shed. CI is the robot that tests my code each time it changes. GitHub gives private repos 2,000 free minutes a month, and in October Plouf used them all, so those jobs now run at home. When my gaming PC is on, it lends a hand and goes much faster.
+The other heavy user lives in the shed. CI is the robot that tests my code each time it changes, and GitHub gives private repositories 2,000 free minutes of it a month. Plouf's repository was created on 19 October. By the evening of the 23rd they were gone:
 
-A CI job can do whatever it wants inside its machine, which is why it gets a machine of its own. It was also rough on the SSD: one full run of Plouf's tests wrote about 15 GB, nearly all of it a test database thrown away minutes later. Moving that database to memory fixed it.
+::diagram-bars
+---
+title: GitHub minutes used by Plouf, per day in October
+unit: min
+bars:
+  - label: 19th
+    value: 42
+  - label: 20th
+    value: 880
+  - label: 21st
+    value: 576
+  - label: 22nd
+    value: 409
+  - label: 23rd
+    value: 126
+caption: "2,033 minutes in under four days. Then jobs stopped starting."
+---
+::
+
+The next day the tests were running at home, on a virtual machine of their own. A CI job can do whatever it wants inside its machine, so the machine is the wall: it can reach the internet, but not my home network or my private one. It also gets half the CPU priority of the real services, so they win when both are busy.
+
+My gaming PC can lend a hand. When it's on, jobs go there first, and if I switch it off halfway, the run starts again in the shed. The difference is hard to miss:
+
+::hanok-race
+---
+slow: the shed
+fast: gaming PC
+jobs:
+  - name: Lint and types
+    slow: 195
+    fast: 89
+  - name: Unit tests
+    slow: 216
+    fast: 73
+  - name: Integration tests
+    slow: 433
+    fast: 267
+  - name: End-to-end tests
+    slow: 349
+    fast: 111
+caption: "Median time of Plouf's successful jobs, 13 to 27 December."
+---
+::
+
+## Saving the SSD
+
+The tests were also wearing the machine out. Its SSD is a Crucial P1 of 1 TB, a cheap kind of drive (QLC) that is rated for 200 TB of writes in its whole life. When I looked in December it had taken 44.4 TB and used 14% of that life, with no errors. The worrying part was that 10.8 TB of it came from the last 29 days. At that pace it would pass its rating in about 14 months.
+
+Proxmox counts what every virtual machine writes, so finding the culprit didn't take long:
+
+::diagram-bars
+---
+title: 11.1 TB written in a month, by whom
+unit: TB
+bars:
+  - label: CI 6.2
+    value: 6.2
+    highlight: true
+  - label: apps 1.7
+    value: 1.7
+  - label: agent 0.9
+    value: 0.9
+  - label: rest 2.3
+    value: 2.3
+caption: "Read on 25 December. The rest is mostly Proxmox's own bookkeeping."
+---
+::
+
+One full run of Plouf's tests wrote 15.5 GB. Each test file makes itself a fresh database by copying a template, then drops it, and dropping it makes Postgres flush everything to disk. Gigabytes of data, all thrown away minutes later. It never needed to touch the SSD, so now it lives in memory. The whole fix is one line:
+
+```yaml
+services:
+  postgres:
+    image: postgres:18
+    options: >-
+      --tmpfs /var/lib/postgresql:size=1g
+```
 
 ::diagram-bars
 ---
 title: Written to the SSD by one full test run
 unit: GB
 bars:
-  - label: on disk, 15.5 GB
+  - label: before, 15.5 GB
     value: 15.5
-  - label: in memory, 1.8 GB
+  - label: after, 1.8 GB
     value: 1.8
     highlight: true
 ---
 ::
+
+The database takes about 135 MB of RAM at most, and the integration tests got faster on the way, from 218 to 178 seconds in a trial run. The fix is from 26 December, so I don't have a month of numbers after it yet. The speed tests keep their database on disk on purpose, or their measurements would change. Next on the list is the monitoring, which writes more than I expected.
 
 ## Next, moving house
 
@@ -271,10 +373,27 @@ rows:
   - label: Doors
     before: as clicked
     after: shut by default
-caption: "The RAM moves over. The backups go to a NAS in another town."
+caption: "The RAM moves over."
 ---
 ::
 
 The first machine was set up by hand over the years. This one is described in the repo before the box is even plugged in: the guests, their sizes and their firewalls. Home Assistant, which started all this, gets a clean restart, and moving day is the real test of the whole idea.
+
+It also gets what the old one never had. Every night, a copy of every virtual machine will leave the house:
+
+::diagram-flow
+---
+steps:
+  - label: tteokbokki
+    note: encrypts before anything leaves
+  - label: A NAS in another town
+    note: keeps 7 days, 4 weeks, 3 months
+    accent: true
+  - label: A watchdog
+    note: warns me when a night passes without news
+---
+::
+
+So a dead SSD, a bad update, a theft or a fire will all have a way back. The server will be able to add backups but not delete them, so someone who took it over couldn't erase the past.
 
 If you want to start your own, take what you like. It isn't a product you can install, since the names and the secrets are mine, but [the decisions](https://github.com/noook/hanok/tree/main/docs/adr) explain why each thing is the way it is and what I rejected, and [the conventions](https://github.com/noook/hanok/blob/main/docs/conventions.md) show how a service gets its door, its name and its monitoring.
