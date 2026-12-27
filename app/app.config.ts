@@ -29,7 +29,8 @@ export default defineAppConfig({
       // Prose links draw their hover underline as a border-bottom, and the
       // default `rounded-xs` curls its ends. Square ends, like the logo.
       a: {
-        base: 'rounded-none',
+        // `nook-link` gets a resting underline in ink, see main.css.
+        base: 'rounded-none nook-link',
       },
       // Inline `code` in @nuxt/ui's default theme uses a real 1px border,
       // which adds to the element's box height (20px text-sm line-height +
