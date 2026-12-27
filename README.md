@@ -55,14 +55,13 @@ show a themed placeholder icon instead - not required.
 except a known preview build) direct URL access. It's visible while
 running `nuxt dev` locally **and on any Cloudflare Workers Builds preview
 deploy that Workers Builds' own git integration ran** (any branch that
-isn't the production branch, `WORKERS_CI_DEFAULT_BRANCH === 'false'`) so
+isn't `main`, read from `WORKERS_CI_BRANCH`) so
 you and reviewers can preview unpublished content on a PR without exposing
 it on the live domain. Hidden in every other case, including an unset
 build var - e.g. a manual `wrangler deploy` from a laptop is NOT treated
-as a preview build just because it isn't `'true'`, precisely because it's
-also how production got deployed once. See
-`runtimeConfig.public.showDrafts` in `nuxt.config.ts` (keyed off Cloudflare's
-`WORKERS_CI_DEFAULT_BRANCH` build var) and `app/pages/posts/[...slug].vue`.
+as a preview build, because that is also how production got deployed once.
+See
+`isPreview` in `nuxt.config.ts` and `app/pages/posts/[...slug].vue`.
 The sitemap always excludes drafts, in every environment.
 
 ### Add a Project
