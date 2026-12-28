@@ -346,6 +346,10 @@ onMounted(() => {
     // Or a reload would bring back votes removed since.
     navigateTo({ query: bg ? { ...query, bg } : query }, { replace: true })
   }
+  // Textures get dropped along the way: so do the votes and the choice of one.
+  const exists = (id: string) => textures.some(t => t.id === id)
+  votes.value = votes.value.filter(v => exists(v.texture))
+  if (!['none', 'random', 'liked'].includes(choice.value) && !exists(choice.value)) choice.value = 'random'
   if (typeof bg === 'string') choice.value = bg
   else if (choice.value === 'liked') shuffle()
   restart()
@@ -355,10 +359,6 @@ watchEffect(() => document.documentElement.toggleAttribute('data-lab-glass', gla
 const resized = useDebounceFn(resize, 200)
 useResizeObserver(() => document.body, resized)
 useEventListener('resize', resized)
-// A still texture drawn before its font arrived (Jamo) is painted again.
-useEventListener(document.fonts, 'loadingdone', () => {
-  dirty = true
-})
 watch(() => current.value?.id, restart)
 watch([strength, motion, reducedMotion, narrow, bolder, wander, () => colorMode.value, () => appConfig.theme.preset], () => {
   // The theme's CSS variables change after this tick.
@@ -485,7 +485,7 @@ useEventListener('click', (e: MouseEvent) => {
           </button>
           <button
             type="button"
-            class="col-span-2 flex cursor-pointer items-center justify-center gap-1.5 py-1 ring-1"
+            class="flex cursor-pointer items-center justify-center gap-1.5 py-1 ring-1"
             :class="choice === 'random' ? 'bg-elevated text-highlighted ring-primary' : 'ring-default hover:ring-primary/60'"
             title="A new one on each visit"
             @click="surprise"

@@ -146,45 +146,6 @@ const hanji: Texture = {
   },
 }
 
-const wind: Texture = {
-  id: 'wind',
-  name: 'Wind dots',
-  note: 'A dot grid that drifts in gusts, and parts around the cursor.',
-  moving: true,
-  fps: 20,
-  create: () => ({
-    draw(s) {
-      // One fill per shade: thousands of separate fills are slow on a big screen.
-      const shades = new Map<string, Path2D>()
-      for (let x = centred(s.w, 22); x < s.w; x += 22) {
-        for (let y = firstRow(s, 11, 22); y < s.bottom + 22; y += 22) {
-          const angle = Math.sin(x / 190 + s.t * 0.35) + Math.cos(y / 150 - s.t * 0.27) * 2
-          // A wave of stronger air that crosses the page.
-          const gust = Math.max(0, Math.sin((x + y * 0.5) / 240 - s.t * 0.8)) ** 4
-          let dx = Math.cos(angle) * (4 + gust * 6)
-          let dy = Math.sin(angle) * (4 + gust * 6)
-          const n = near(s, x, y, 140)
-          if (n && s.pointer) {
-            const away = Math.atan2(y - s.pointer.y, x - s.pointer.x)
-            dx += Math.cos(away) * n * 14
-            dy += Math.sin(away) * n * 14
-          }
-          const alpha = Math.round((0.09 + Math.abs(Math.cos(angle)) * 0.08 + gust * 0.14 + n * 0.4) * 25) / 25
-          const colour = rgba(n > 0.15 ? s.accent : s.ink, alpha * s.strength)
-          let path = shades.get(colour)
-          if (!path) shades.set(colour, path = new Path2D())
-          const side = 1.7 + gust + n
-          path.rect(x + dx - side / 2, y + dy - side / 2, side, side)
-        }
-      }
-      for (const [colour, path] of shades) {
-        s.ctx.fillStyle = colour
-        s.ctx.fill(path)
-      }
-    },
-  }),
-}
-
 const changsal: Texture = {
   id: 'changsal',
   name: 'Window lattice',
@@ -294,66 +255,6 @@ const corners: Texture = {
       s.ctx.stroke(rest)
     },
   }),
-}
-
-const jamo: Texture = {
-  id: 'jamo',
-  name: 'Jamo',
-  note: 'Hangul letters, barely there. Now and then a few of them spell a word.',
-  moving: true,
-  fps: 12,
-  create() {
-    const letters = [...'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎㅏㅓㅗㅜㅡㅣ']
-    const words = ['한옥', '한글', '하늘', '바람', '나무', '우리', '마음', '안녕', '달빛', '사랑']
-    type Word = { text: string, col: number, row: number, born: number }
-    let spelled: Word[] = []
-    let next = 1
-    let count = 0
-    return {
-      draw(s) {
-        s.ctx.font = '500 14px "Spoqa Han Sans Neo", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif'
-        s.ctx.textAlign = 'center'
-        s.ctx.textBaseline = 'middle'
-        const start = centred(s.w, 52)
-        const cols = Math.max(1, Math.floor(s.w / 52))
-        if (s.still) {
-          spelled = []
-        }
-        else if (s.t > next) {
-          next = s.t + 3.5
-          const text = words[count++ % words.length]!
-          // On what is in view, or it would be spelled where nobody looks.
-          const row = Math.floor((s.top + Math.random() * (s.bottom - s.top) - 24) / 52)
-          // Beside the text column when a margin is wide enough to hold it.
-          const margin = Math.floor(((s.w - 672) / 2 - start) / 52)
-          const col = margin >= text.length
-            ? Math.floor(Math.random() * (margin - text.length + 1)) + (Math.random() < 0.5 ? 0 : cols - margin)
-            : Math.floor(Math.random() * Math.max(1, cols - text.length))
-          spelled.push({ text, col, row: Math.max(0, row), born: s.t })
-          spelled = spelled.filter(w => s.t - w.born < 6)
-        }
-        const lit = new Map<string, [string, number]>()
-        for (const word of spelled) {
-          const age = s.t - word.born
-          const fade = Math.max(0, Math.min(1, age, (6 - age) / 2))
-          Array.from(word.text).forEach((syllable, i) => lit.set(`${word.col + i},${word.row}`, [syllable, fade]))
-        }
-        for (let col = 0; col < cols; col++) {
-          const x = start + col * 52
-          for (let y = firstRow(s, 24, 52); y < s.bottom + 52; y += 52) {
-            const row = Math.round((y - 24) / 52)
-            const [syllable, glow] = lit.get(`${col},${row}`) ?? ['', 0]
-            const letter = glow > 0.3 ? syllable : letters[Math.floor(noise(col, row) * letters.length)]!
-            const n = near(s, x, y, 180)
-            // A word fades in over the letters it replaces.
-            const alpha = glow > 0.3 ? 0.085 + glow * 0.34 : 0.085 * (1 - glow * 3)
-            s.ctx.fillStyle = rgba(blend(s.ink, s.accent, Math.max(n * 3, glow * 2)), Math.max(0, alpha + n * 0.45) * s.strength)
-            s.ctx.fillText(letter, x, y - n * 4)
-          }
-        }
-      },
-    }
-  },
 }
 
 const baduk: Texture = {
@@ -918,4 +819,4 @@ const life: Texture = {
   },
 }
 
-export const textures: Texture[] = [hanji, changsal, corners, jamo, truchet, maze, sansu, baduk, life, wind, river, maehwa]
+export const textures: Texture[] = [hanji, changsal, corners, truchet, maze, sansu, baduk, life, river, maehwa]
