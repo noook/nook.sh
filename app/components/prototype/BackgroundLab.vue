@@ -4,7 +4,7 @@
 // picked. `?bg=changsal` opens a page with that texture.
 // Likes and dislikes are kept per device; `?lab=<list>` adds another device's.
 import { textures, type Rgb, type Texture } from '~/utils/backgroundTextures'
-import { comboKey, decodeVotes, describeCombo, finalists, groupVotes, isOut, mergeVotes, nextStep, sameAnswer, scrolls, strengths, textureName, texturesLeft, voteKey, votesAsText, type Combo, type Device, type Question, type Setting, type Switch, type Vote } from '~/utils/backgroundVotes'
+import { comboKey, decodeVotes, describeCombo, finalists, groupVotes, isOut, mergeVotes, nextStep, sameAnswer, scrolls, settledFor, strengths, textureName, texturesLeft, voteKey, votesAsText, type Combo, type Device, type Question, type Setting, type Switch, type Vote } from '~/utils/backgroundVotes'
 import { THEME_STORAGE_KEY } from '~/utils/theme'
 
 const route = useRoute()
@@ -25,6 +25,8 @@ const touch = useMediaQuery('(pointer: coarse)')
 const bolder = useLocalStorage('nook-lab-bolder', true)
 const wander = useLocalStorage('nook-lab-wander', true)
 const glass = useLocalStorage('nook-lab-glass', window.innerWidth < 640)
+// Off until it is known which textures want it.
+const light = useLocalStorage('nook-lab-light', false)
 const wide = useMediaQuery('(min-width: 1024px)')
 
 const votes = useLocalStorage<Vote[]>('nook-lab-votes', [])
@@ -40,6 +42,7 @@ const verdicts = computed(() => {
     if (isOut(votes.value, device, id)) found[id] = 'disliked'
     else if (mine.some(v => v.liked)) found[id] = 'liked'
     else if (whole.length) found[id] = 'disliked'
+    else if (device === 'desktop' && settledFor(id, 'dark')) found[id] = 'liked'
   }
   return found
 })
@@ -50,25 +53,30 @@ function draw<T>(from: T[], not?: T) {
   return (others.length ? others : from)[Math.floor(Math.random() * (others.length || from.length))]
 }
 
-// "Surprise me" draws one per visit, the way esm.dev does, leaving out what was
-// only ever disliked here.
+// "Surprise me" draws one per visit, the way esm.dev does: one not judged here
+// yet while there are some, then any that wasn't disliked.
 function pick(not?: Texture) {
+  const fresh = textures.filter(t => !verdicts.value[t.id])
   const left = textures.filter(t => verdicts.value[t.id] !== 'disliked')
-  return draw(left.length ? left : textures, not)!.id
+  return draw(fresh.length ? fresh : left.length ? left : textures, not)!.id
 }
 const drawn = ref(pick())
 // Asking about one texture after another, instead of trying them freely.
-const guided = useLocalStorage('nook-lab-guided', true)
+const guided = useLocalStorage('nook-lab-questions', false)
 function choose(id: string) {
   guided.value = false
   choice.value = id
+  dress(id)
 }
 const current = computed(() => textures.find(t => t.id === (choice.value === 'random' || choice.value === 'liked' ? drawn.value : choice.value)))
+// Nothing about it changes when the pointer moves.
+const idle = computed(() => !current.value || current.value.inert || (current.value.light === 'all' && !light.value))
 
 function surprise() {
   guided.value = false
   drawn.value = pick(current.value)
   choice.value = 'random'
+  dress(drawn.value)
 }
 
 const canvas = ref<HTMLCanvasElement>()
@@ -182,11 +190,11 @@ function follows() {
 }
 
 useEventListener('scroll', () => {
-  if (pointer && mode.value !== 'pinned' && !current.value?.inert) dirty = true
+  if (pointer && mode.value !== 'pinned' && !idle.value) dirty = true
 }, { passive: true })
 
-// Where the light is when nothing is pointing: a slow figure of eight.
-let light = { x: 0, y: 0 }
+// Where the pointer is taken to be when nothing is pointing: a slow figure of eight.
+let glide = { x: 0, y: 0 }
 function drift(now: number) {
   const t = now / 1000
   const to = pointer ?? {
@@ -195,8 +203,8 @@ function drift(now: number) {
   }
   // Under a finger it keeps up exactly; on its own it glides.
   const k = pointer ? 1 : 0.08
-  light = { x: light.x + (to.x - light.x) * k, y: light.y + (to.y - light.y) * k }
-  return light
+  glide = { x: glide.x + (to.x - glide.x) * k, y: glide.y + (to.y - glide.y) * k }
+  return glide
 }
 
 function resize() {
@@ -222,10 +230,10 @@ useRafFn(() => {
   const animate = texture.moving && !still
   if (animate) elapsed += step / 1000
   follows()
-  const drifting = touch.value && wander.value && !still && !texture.inert
+  const drifting = touch.value && wander.value && !still && !idle.value
   if (!animate && !drifting && !dirty) return
   // A few milliseconds of slack, or frame jitter halves the rate.
-  if (now - last < 1000 / (dirty || pointer ? 60 : texture.fps ?? 30) - 4) return
+  if (now - last < 1000 / (dirty || (pointer && !idle.value) ? 60 : texture.fps ?? 30) - 4) return
   last = now
   const full = dirty
   dirty = false
@@ -241,6 +249,7 @@ useRafFn(() => {
     still,
     // Asking for less motion also stops things following the cursor.
     pointer: reducedMotion.value === 'reduce' || !at ? null : { x: at.x, y: at.y + window.scrollY * rate() },
+    lit: light.value,
     strength: strength.value * (narrow.value && bolder.value ? 1.7 : 1),
     ink,
     accent,
@@ -267,8 +276,9 @@ const combo = computed<Combo | undefined>(() => {
     motion: motion.value && reducedMotion.value !== 'reduce',
     glass: glass.value,
     bolder: narrow.value && bolder.value,
-    wander: touch.value && wander.value,
+    wander: touch.value && wander.value && !idle.value,
     calm: wide.value && calm.value,
+    light: light.value && !!current.value.light,
   }
   return {
     device,
@@ -355,8 +365,21 @@ function wear(c: Combo) {
   motion.value = c.on.includes('motion')
   glass.value = c.on.includes('glass')
   if (narrow.value) bolder.value = c.on.includes('bolder')
-  if (touch.value) wander.value = c.on.includes('wander')
+  if (touch.value && !idle.value) wander.value = c.on.includes('wander')
   if (wide.value) calm.value = c.on.includes('calm')
+  if (textures.find(t => t.id === c.texture)?.light) light.value = c.on.includes('light')
+}
+
+// Each texture has its own scroll, strength and so on: as liked on this device,
+// or as settled on desktop until then.
+function dress(id: string) {
+  const own = finalists(votes.value, device, colorMode.value).find(c => c.texture === id)
+  if (own) return wear(own)
+  const found = settledFor(id, colorMode.value)
+  if (!found) return
+  strength.value = strengths.find(s => s.label === found.strength)!.value
+  if (!textures.find(t => t.id === id)?.screen) scroll.value = found.scroll
+  if (wide.value) calm.value = found.calm
 }
 
 // From the list: exactly what was judged, theme included.
@@ -364,6 +387,7 @@ function show(v: Combo) {
   guided.value = false
   wear(v)
   choice.value = v.texture
+  held = v.mode !== colorMode.value
   colorMode.preference = v.mode
   const preset = appConfig.theme.presets.find(p => p.name === v.theme)
   if (!preset) return
@@ -374,23 +398,23 @@ function show(v: Combo) {
   localStorage.setItem(THEME_STORAGE_KEY, preset.name)
 }
 
-// What the site could end up doing: one of the validated ones per visit. Only
-// those liked on this kind of device, in the current light or dark mode.
-const pool = computed(() => finalists(votes.value, device, colorMode.value))
+// What the site could end up doing: one of the validated ones per visit, on this
+// kind of device.
+const pool = computed(() => textures.filter(t => verdicts.value[t.id] === 'liked'))
 function shuffle() {
-  const next = draw(pool.value, pool.value.find(v => comboKey(v) === comboId.value))
+  const next = draw(pool.value, current.value)
   if (!next) return surprise()
   guided.value = false
-  wear(next)
+  drawn.value = next.id
   choice.value = 'liked'
+  dress(next.id)
 }
 
 // A texture can be strong in light and faint in dark.
+let held = false
 watch(() => colorMode.value, () => {
-  if (choice.value !== 'liked') return
-  const same = pool.value.find(c => c.texture === drawn.value)
-  if (same) wear(same)
-  else shuffle()
+  if (!held && !guided.value && current.value) dress(current.value.id)
+  held = false
 })
 function showAnswers(from: Device, texture: string) {
   const found = [colorMode.value, otherMode.value].flatMap(m => finalists(votes.value, from, m)).find(c => c.texture === texture)
@@ -429,6 +453,7 @@ onMounted(() => {
   if (typeof bg === 'string') choose(bg)
   else if (guided.value) ask()
   else if (choice.value === 'liked') shuffle()
+  else if (choice.value === 'random') dress(drawn.value)
   restart()
 })
 watch(mode, () => canvas.value && fit(canvas.value))
@@ -437,14 +462,14 @@ const resized = useDebounceFn(resize, 200)
 useResizeObserver(() => document.body, resized)
 useEventListener('resize', resized)
 watch(() => current.value?.id, restart)
-watch([strength, motion, reducedMotion, narrow, bolder, wander, () => colorMode.value, () => appConfig.theme.preset], () => {
+watch([strength, light, motion, reducedMotion, narrow, bolder, wander, () => colorMode.value, () => appConfig.theme.preset], () => {
   // The theme's CSS variables change after this tick.
   setTimeout(repaint, 80)
 })
 
 function follow(at: { x: number, y: number } | null) {
   pointer = at
-  if (!current.value?.inert) dirty = true
+  if (!idle.value) dirty = true
 }
 const move = (e: PointerEvent) => follow({ x: e.clientX, y: e.clientY })
 useEventListener('pointermove', move, { passive: true })
@@ -459,8 +484,9 @@ useEventListener(document, 'mouseleave', () => follow(null))
 // `click`, so that scrolling on a phone doesn't play a move.
 useEventListener('click', (e: MouseEvent) => {
   if ((e.target as HTMLElement).closest('a, button, input, label, aside, pre, figure, p, li, h1, h2, h3')) return
-  running?.press?.(e.clientX, e.clientY + window.scrollY * rate())
-  if (!current.value?.inert) dirty = true
+  if (!running?.press) return
+  running.press(e.clientX, e.clientY + window.scrollY * rate())
+  dirty = true
 })
 </script>
 
@@ -584,8 +610,7 @@ useEventListener('click', (e: MouseEvent) => {
       >
         <button
           type="button"
-          class="w-full cursor-pointer py-1.5 ring-1"
-          :class="guided ? 'text-muted ring-default hover:ring-primary/60' : 'bg-elevated text-highlighted ring-primary'"
+          class="w-full cursor-pointer py-1.5 text-muted ring-1 ring-default hover:ring-primary/60"
           @click="guided ? guided = false : resume()"
         >
           {{ guided ? 'stop the questions, try freely' : `judge one by one (${left} left in ${colorMode.value})` }}
@@ -696,7 +721,7 @@ useEventListener('click', (e: MouseEvent) => {
             bolder on phone
           </label>
           <label
-            v-if="touch"
+            v-if="touch && !idle"
             class="flex cursor-pointer items-center gap-1.5"
           >
             <input
@@ -704,7 +729,18 @@ useEventListener('click', (e: MouseEvent) => {
               type="checkbox"
               class="accent-(--ui-primary)"
             >
-            drifting light
+            drifting touch
+          </label>
+          <label
+            v-if="current?.light"
+            class="flex cursor-pointer items-center gap-1.5"
+          >
+            <input
+              v-model="light"
+              type="checkbox"
+              class="accent-(--ui-primary)"
+            >
+            light around the cursor
           </label>
           <label class="flex cursor-pointer items-center gap-1.5">
             <input
@@ -740,6 +776,20 @@ useEventListener('click', (e: MouseEvent) => {
           >
             {{ imported }}
           </p>
+          <button
+            type="button"
+            class="flex w-full cursor-pointer items-center justify-center gap-1.5 py-1.5 ring-1 disabled:cursor-default disabled:opacity-50"
+            :class="choice === 'liked' ? 'bg-elevated text-highlighted ring-primary' : 'ring-default hover:ring-primary/60'"
+            :disabled="!pool.length"
+            title="One of them on each visit"
+            @click="shuffle"
+          >
+            <UIcon
+              name="i-lucide-shuffle"
+              class="size-4"
+            />
+            {{ pool.length ? `shuffle my likes (${pool.length} on ${device})` : `nothing liked on ${device} yet` }}
+          </button>
           <p
             v-if="!votes.length"
             class="text-muted"
@@ -747,20 +797,6 @@ useEventListener('click', (e: MouseEvent) => {
             Every thumb up or down is saved here.
           </p>
           <template v-else>
-            <button
-              type="button"
-              class="flex w-full cursor-pointer items-center justify-center gap-1.5 py-1.5 ring-1 disabled:cursor-default disabled:opacity-50"
-              :class="choice === 'liked' ? 'bg-elevated text-highlighted ring-primary' : 'ring-default hover:ring-primary/60'"
-              :disabled="!pool.length"
-              title="One of them on each visit"
-              @click="shuffle"
-            >
-              <UIcon
-                name="i-lucide-shuffle"
-                class="size-4"
-              />
-              {{ pool.length ? `shuffle my likes (${pool.length} on ${device}, ${colorMode.value})` : `nothing liked on ${device} in ${colorMode.value} yet` }}
-            </button>
             <div class="flex gap-1">
               <button
                 type="button"

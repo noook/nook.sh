@@ -14,6 +14,8 @@ export interface Scene {
   /** seconds the texture has been moving */
   t: number
   pointer: { x: number, y: number } | null
+  /** brighten around the pointer, for those that can */
+  lit: boolean
   /** shown without motion (switched off, or reduced motion asked) */
   still: boolean
   strength: number
@@ -33,6 +35,8 @@ export interface Texture {
   fps?: number
   /** ignores the pointer, so moving it redraws nothing */
   inert?: boolean
+  /** brightens around the pointer, which may be `all` the pointer does */
+  light?: 'all' | 'some'
   /** adds to what is already drawn instead of starting each frame blank */
   keeps?: boolean
   /** frames to run at once when a kept texture is shown without motion */
@@ -149,7 +153,8 @@ const hanji: Texture = {
 const changsal: Texture = {
   id: 'changsal',
   name: 'Window lattice',
-  note: '창살, the lattice of a hanok window. The cursor is a lamp behind the paper.',
+  note: '창살, the lattice of a hanok window. With the light on, the cursor is a lamp behind the paper.',
+  light: 'all',
   create() {
     const size = 96
     const a = size / 3
@@ -181,7 +186,8 @@ const changsal: Texture = {
           built = `${s.w}x${s.h}`
           build(s.w, s.h)
         }
-        const { ctx, pointer } = s
+        const { ctx } = s
+        const pointer = s.lit ? s.pointer : null
         const lamp = (alpha: number) => {
           const light = ctx.createRadialGradient(pointer!.x, pointer!.y, 0, pointer!.x, pointer!.y, 280)
           light.addColorStop(0, rgba(s.accent, alpha * s.strength))
@@ -222,6 +228,7 @@ const corners: Texture = {
   id: 'corners',
   name: 'ㄱ field',
   note: 'The corner from the logo, repeated. They turn towards the cursor.',
+  light: 'some',
   create: () => ({
     draw(s) {
       s.ctx.lineWidth = 1.25
@@ -242,7 +249,8 @@ const corners: Texture = {
           s.ctx.save()
           s.ctx.translate(x, y)
           s.ctx.rotate(Math.atan2(Math.sin(Math.atan2(s.pointer.y - y, s.pointer.x - x) + Math.PI / 4), Math.cos(Math.atan2(s.pointer.y - y, s.pointer.x - x) + Math.PI / 4)) * k)
-          s.ctx.strokeStyle = rgba(blend(s.ink, s.accent, k * 3), (0.13 + k * 0.45) * s.strength)
+          const glow = s.lit ? k : 0
+          s.ctx.strokeStyle = rgba(blend(s.ink, s.accent, glow * 3), (0.13 + glow * 0.45) * s.strength)
           s.ctx.beginPath()
           s.ctx.moveTo(-arm, -arm)
           s.ctx.lineTo(arm, -arm)
@@ -262,6 +270,7 @@ const baduk: Texture = {
   name: 'Baduk board',
   note: '바둑, with its star points and square stones. Click on empty space to play yours.',
   moving: true,
+  inert: true,
   fps: 24,
   create() {
     const gap = 34
@@ -452,6 +461,7 @@ const truchet: Texture = {
   name: 'Hex pipes',
   note: 'Hexagon tiles whose arcs join up. They turn now and then, lit as they go; click to turn one.',
   moving: true,
+  light: 'all',
   fps: 24,
   create() {
     const R = 30
@@ -492,7 +502,7 @@ const truchet: Texture = {
             const v = tile(col, row)
             v.at += (v.to - v.at) * (s.still ? 1 : 0.15)
             const turning = Math.min(1, (v.to - v.at) * 1.6)
-            const n = near(s, cx, cy, 200)
+            const n = s.lit ? near(s, cx, cy, 200) : 0
             const own = n > 0 || turning > 0.03
             const path = own ? new Path2D() : rest
             for (const k of [0, 2, 4]) {
@@ -606,11 +616,15 @@ const sansu: Texture = {
   id: 'sansu',
   screen: true,
   name: 'Mountains',
-  note: '산수: ridges in mist, pines, a moon and a few stars, different each time. They shift with the cursor.',
+  note: '산수: ridges in mist, pines, a moon and a few stars, different each time. The ridges slide past, the near ones faster.',
+  moving: true,
+  inert: true,
   create() {
     // Midpoint displacement: halve each segment and push the middle up or down.
+    // It ends at the height it started from, so it can follow itself.
     const ridge = (rough: number) => {
-      let points = [Math.random(), Math.random(), Math.random()]
+      const end = Math.random()
+      let points = [end, Math.random(), end]
       for (let i = 0; i < 7; i++) {
         points = points.flatMap((v, j) => j === points.length - 1 ? [v] : [v, (v + points[j + 1]!) / 2 + (Math.random() - 0.5) * rough / (i + 1.5) ** 1.75])
       }
@@ -618,17 +632,18 @@ const sansu: Texture = {
     }
     const ridges = [0, 1, 2, 3, 4].map(i => ridge(1.3 - i * 0.12))
     const moon = 0.72 + Math.random() * 0.18
-    const stars = Array.from({ length: 36 }, () => [Math.random(), Math.random() ** 1.6 * 0.5, 1 + Math.random() * 1.2] as const)
+    const stars = Array.from({ length: 36 }, () => [Math.random(), Math.random() ** 1.6 * 0.5, 1 + Math.random() * 1.2, Math.random() * 6.28] as const)
     // Two small stands of pines, on the second and fourth ridge.
     const pines = [1, 3].map(i => ({ ridge: i, at: Math.random() < 0.5 ? 0.04 + Math.random() * 0.1 : 0.8 + Math.random() * 0.1, sizes: Array.from({ length: 3 + i }, () => 7 + Math.random() * 6 + i) }))
     return {
       draw(s) {
         const { ctx } = s
-        const lean = s.pointer ? s.pointer.x / s.w - 0.5 : 0
-        ctx.fillStyle = rgba(s.ink, 0.18 * s.strength)
-        for (const [x, y, r] of stars) ctx.fillRect(x * s.w - lean * 4, 70 + y * s.h, r, r)
+        for (const [x, y, r, phase] of stars) {
+          ctx.fillStyle = rgba(s.ink, (0.14 + 0.07 * Math.sin(s.t * 0.7 + phase)) * s.strength)
+          ctx.fillRect(x * s.w, 70 + y * s.h, r, r)
+        }
         // On a phone it rises at the edge, clear of the heading.
-        const mx = s.w < 640 ? s.w - 6 : s.w * moon - lean * 8
+        const mx = s.w < 640 ? s.w - 6 : s.w * moon
         const my = s.h * 0.2
         const halo = ctx.createRadialGradient(mx, my, 30, mx, my, 90)
         halo.addColorStop(0, rgba(s.accent, 0.07 * s.strength))
@@ -648,22 +663,27 @@ const sansu: Texture = {
         ctx.stroke()
         ridges.forEach((points, i) => {
           const base = s.h * (0.62 + i * 0.085)
-          const at = (j: number) => [(j / (points.length - 1)) * (s.w + 120) - 60 - lean * (i + 1) * 14, base - (points[j]! - 0.5) * s.h * 0.24] as const
+          // Two lengths of the ridge end to end, sliding left by one at most.
+          const last = points.length - 1
+          const long = s.w + 120
+          const slid = (s.t * (1.5 + i * 1.5)) % long
+          const at = (j: number) => [(j / last) * long - 60 - slid, base - (points[j % last]! - 0.5) * s.h * 0.24] as const
           ctx.beginPath()
-          points.forEach((_, j) => j ? ctx.lineTo(...at(j)) : ctx.moveTo(...at(j)))
+          for (let j = 0; j <= last * 2; j++) ctx.lineTo(...at(j))
           ctx.strokeStyle = rgba(s.ink, (0.08 + i * 0.025) * s.strength)
           ctx.stroke()
           // Mist: thick under the crest, gone lower down.
-          ctx.lineTo(s.w + 120, s.h)
-          ctx.lineTo(-120, s.h)
+          ctx.lineTo(at(last * 2)[0], s.h)
+          ctx.lineTo(at(0)[0], s.h)
           const mist = ctx.createLinearGradient(0, base - s.h * 0.1, 0, base + s.h * 0.12)
           mist.addColorStop(0, rgba(s.ink, 0.035 * s.strength))
           mist.addColorStop(1, rgba(s.ink, 0))
           ctx.fillStyle = mist
           ctx.fill()
           for (const stand of pines.filter(p => p.ridge === i)) {
-            stand.sizes.forEach((h, n) => {
-              const [x, y] = at(Math.min(points.length - 1, Math.round(stand.at * (points.length - 1)) + n * 3))
+            [...stand.sizes, ...stand.sizes].forEach((h, n) => {
+              const again = n >= stand.sizes.length
+              const [x, y] = at(Math.round(stand.at * last) + (n % stand.sizes.length) * 3 + (again ? last : 0))
               ctx.beginPath()
               ctx.moveTo(x, y)
               ctx.lineTo(x, y - h)
@@ -754,6 +774,7 @@ const life: Texture = {
   name: 'Game of life',
   note: 'Conway’s cells as tiny ㅁ. Old ones fill in. Click on empty space to seed some.',
   moving: true,
+  light: 'all',
   fps: 20,
   create() {
     const gap = 16
@@ -815,7 +836,7 @@ const life: Texture = {
           const x = start + col * gap
           const y = 8 + row * gap
           if (y < s.top - gap || y > s.bottom + gap) continue
-          const n = near(s, x, y, 160)
+          const n = s.lit ? near(s, x, y, 160) : 0
           const colour = blend(s.ink, s.accent, n * 3)
           // Born small, grown to size, and shrinking as it dies.
           const side = 3 + 4 * cell.v

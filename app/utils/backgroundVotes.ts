@@ -13,11 +13,32 @@ export const switches = {
   motion: 'motion',
   glass: 'see-through cards',
   bolder: 'bolder',
-  wander: 'drifting light',
+  wander: 'drifting touch',
   calm: 'calmer behind text',
+  // Last, so that links made before it still read right.
+  light: 'light around the cursor',
 }
 export type Switch = keyof typeof switches
 const switchIds = Object.keys(switches) as Switch[]
+
+/** What Neil settled on for desktop on 28 December. `light` only where it differs from dark. */
+interface Settled { scroll: string, strength: string, calm: boolean }
+const settled: Record<string, Settled & { light?: Partial<Settled> }> = {
+  hanji: { scroll: 'page', strength: 'normal', calm: false },
+  changsal: { scroll: 'page', strength: 'normal', calm: false },
+  corners: { scroll: 'page', strength: 'normal', calm: true },
+  truchet: { scroll: 'pinned', strength: 'normal', calm: true, light: { strength: 'strong' } },
+  maze: { scroll: 'page', strength: 'faint', calm: false, light: { strength: 'normal', calm: true } },
+  sansu: { scroll: 'pinned', strength: 'normal', calm: true },
+  baduk: { scroll: 'slow', strength: 'normal', calm: true, light: { strength: 'strong' } },
+  life: { scroll: 'slow', strength: 'normal', calm: true },
+  river: { scroll: 'slow', strength: 'normal', calm: true },
+  maehwa: { scroll: 'slow', strength: 'normal', calm: true, light: { strength: 'strong' } },
+}
+export function settledFor(texture: string, mode: string): Settled | undefined {
+  const found = settled[texture]
+  return found && { ...found, ...(mode === 'light' && found.light) }
+}
 
 /** what a guided vote answers; a no to `texture` rules it out altogether */
 const questions = ['scroll', 'strength', 'calm', 'texture'] as const
@@ -126,10 +147,12 @@ export function nextStep(votes: Vote[], setting: Setting, from: string) {
 
 export const texturesLeft = (votes: Vote[], setting: Setting) => textures.filter(t => openQuestion(votes, setting, t.id)).length
 
-/** What to shuffle: liked as a whole, or put together from the answers. */
+/** What was liked: as a whole, or put together from the answers. A mode in which
+ * a texture was never judged goes by the other one. */
 export function finalists(votes: Vote[], device: Device, mode: string): Combo[] {
-  const found = votes
-    .filter(v => v.liked && v.device === device && v.mode === mode && (!v.about || v.about === 'strength') && !isOut(votes, device, v.texture))
+  const looks = votes.filter(v => v.device === device && (!v.about || v.about === 'strength') && !isOut(votes, device, v.texture))
+  const found = looks
+    .filter(v => v.liked && (v.mode === mode || !looks.some(o => o.texture === v.texture && o.mode === mode)))
     .map(({ about, liked: _, ...combo }) => {
       if (!about) return combo
       const calm = wantsCalm(votes, device, combo.texture)
@@ -203,6 +226,7 @@ export function votesAsText(votes: Vote[], origin: string) {
 // --- In a link. A digit per field, or a full list would make it too long.
 
 const modes = ['light', 'dark']
+const digits = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_~'
 
 export const encodeVotes = (votes: Vote[]) => votes.map(v => [
   Number(v.liked),
@@ -211,7 +235,7 @@ export const encodeVotes = (votes: Vote[]) => votes.map(v => [
   scrolls.findIndex(s => s.value === v.scroll),
   modes.indexOf(v.mode),
   v.about ? questions.indexOf(v.about) + 1 : 0,
-  switchIds.reduce((bits, s, i) => bits + (v.on.includes(s) ? 2 ** i : 0), 0).toString(32),
+  digits[switchIds.reduce((bits, s, i) => bits + (v.on.includes(s) ? 2 ** i : 0), 0)],
   v.texture,
   '-',
   v.theme,
@@ -220,14 +244,14 @@ export const encodeVotes = (votes: Vote[]) => votes.map(v => [
 /** Leaves out what it can't read: a cut link, a texture that is gone. */
 export function decodeVotes(text: string): Vote[] {
   return text.split('.').flatMap((part) => {
-    const [, liked, d, st, sc, m, q, bits, texture, theme] = /^([01])(\d)(\d)(\d)(\d)(\d)([0-9a-v])([a-z]+)-(\w+)$/.exec(part) ?? []
+    const [, liked, d, st, sc, m, q, bits, texture, theme] = /^([01])(\d)(\d)(\d)(\d)(\d)([\w~])([a-z]+)-(\w+)$/.exec(part) ?? []
     const device = devices[Number(d)]
     const strength = strengths[Number(st)]?.label
     const scroll = scrolls[Number(sc)]?.value
     const mode = modes[Number(m)]
     if (!device || !strength || !scroll || !mode || !theme || !textures.some(t => t.id === texture)) return []
     const about = questions[Number(q) - 1]
-    const on = switchIds.filter((_, i) => Number.parseInt(bits!, 32) & 2 ** i)
+    const on = switchIds.filter((_, i) => digits.indexOf(bits!) & 2 ** i)
     return [{ liked: liked === '1', device, texture: texture!, strength, scroll, theme, mode, on, ...(about && { about }) }]
   })
 }
