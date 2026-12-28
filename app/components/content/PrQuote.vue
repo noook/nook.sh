@@ -38,8 +38,8 @@ const initials = computed(() => props.author
   <figure
     class="not-prose my-6 rounded-lg border overflow-hidden"
     :class="mine
-      ? 'border-primary-500/30 bg-primary-500/5'
-      : 'border-default bg-elevated/50'"
+      ? 'border-primary-500/30 bg-[color-mix(in_oklab,var(--ui-color-primary-500)_5%,var(--ui-bg))]'
+      : 'border-default bg-[color-mix(in_oklab,var(--ui-bg-elevated)_50%,var(--ui-bg))]'"
   >
     <figcaption class="flex items-center gap-3 px-4 pt-4">
       <UAvatar

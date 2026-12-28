@@ -148,6 +148,7 @@ const titleTransitionStyle = computed(() => transitionStyle('post-title', route.
         v-for="tag in post.tags"
         :key="tag"
         variant="outline"
+        class="bg-default"
       >
         {{ tag }}
       </UBadge>
@@ -166,7 +167,7 @@ const titleTransitionStyle = computed(() => transitionStyle('post-title', route.
       <NuxtLink
         v-if="older"
         :to="older.path"
-        class="group rounded-md border border-default p-4 hover:border-primary/50"
+        class="group rounded-md border border-default bg-default p-4 hover:border-primary/50"
       >
         <span class="font-mono text-xs text-dimmed">← older</span>
         <span class="mt-1 block font-semibold text-highlighted group-hover:text-primary">{{ older.title }}</span>
@@ -174,7 +175,7 @@ const titleTransitionStyle = computed(() => transitionStyle('post-title', route.
       <NuxtLink
         v-if="newer"
         :to="newer.path"
-        class="group rounded-md border border-default p-4 text-right hover:border-primary/50 sm:col-start-2"
+        class="group rounded-md border border-default bg-default p-4 text-right hover:border-primary/50 sm:col-start-2"
       >
         <span class="font-mono text-xs text-dimmed">newer →</span>
         <span class="mt-1 block font-semibold text-highlighted group-hover:text-primary">{{ newer.title }}</span>

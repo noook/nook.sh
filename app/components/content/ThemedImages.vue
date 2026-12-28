@@ -19,7 +19,7 @@ function enlarge(img: Shot) {
 </script>
 
 <template>
-  <figure class="not-prose my-8">
+  <figure class="not-prose my-8 bg-transparent">
     <div class="grid gap-6 sm:grid-cols-2">
       <div
         v-for="img in props.images"
@@ -28,7 +28,7 @@ function enlarge(img: Shot) {
       >
         <button
           type="button"
-          class="block w-full cursor-zoom-in overflow-hidden rounded-xl ring ring-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          class="block w-full cursor-zoom-in overflow-hidden rounded-xl bg-default ring ring-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           :aria-label="`Enlarge: ${img.alt}`"
           @click="enlarge(img)"
         >

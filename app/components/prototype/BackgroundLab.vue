@@ -919,12 +919,13 @@ useEventListener('click', (e: MouseEvent) => {
   }
 }
 
-/* PROTOTYPE: let the texture through the cards and placeholders. */
-html[data-lab-glass] main .bg-default {
+/* PROTOTYPE: let the texture through the cards and placeholders, but not
+   through what is in an article. */
+html[data-lab-glass] main .bg-default:not(article *) {
   background-color: color-mix(in oklab, var(--ui-bg) 45%, transparent);
 }
 
-html[data-lab-glass] main .bg-elevated {
+html[data-lab-glass] main .bg-elevated:not(article *) {
   background-color: color-mix(in oklab, var(--ui-bg-elevated) 45%, transparent);
 }
 </style>
