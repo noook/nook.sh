@@ -1,5 +1,5 @@
-// PROTOTYPE (background textures), not meant for main as it is: the winner gets
-// rewritten on its own, the rest is thrown away.
+// The textures drawn behind the pages, by components/SiteBackground.vue. How each
+// one is shown is settled in backgroundLooks.ts.
 
 export type Rgb = [number, number, number]
 
@@ -66,9 +66,6 @@ const blend = (from: Rgb, to: Rgb, k: number) => from.map((v, i) => Math.round(v
 
 // Where a grid starts so that both side margins match.
 const centred = (length: number, gap: number) => (length - (Math.max(1, Math.floor(length / gap)) - 1) * gap) / 2
-
-// The first row worth drawing, one above what is on the canvas.
-const firstRow = (s: Scene, start: number, gap: number) => start + Math.max(0, Math.floor((s.top - start) / gap) - 1) * gap
 
 const near = (s: Scene, x: number, y: number, radius: number) =>
   s.pointer ? Math.max(0, 1 - Math.hypot(x - s.pointer.x, y - s.pointer.y) / radius) : 0
@@ -227,30 +224,39 @@ const changsal: Texture = {
 const corners: Texture = {
   id: 'corners',
   name: 'ㄱ field',
-  note: 'The corner from the logo, repeated. They turn towards the cursor.',
+  note: 'The corner from the logo, scattered far apart. They turn towards the cursor.',
   light: 'some',
   create: () => ({
     draw(s) {
+      // Every other row is shifted by half a gap: far apart, and no columns to
+      // read down the page.
+      const gap = 160
+      const row = 80
+      const size = 5
+      const left = centred(s.w + gap / 2, gap)
       s.ctx.lineWidth = 1.25
       s.ctx.lineCap = 'square'
       const rest = new Path2D()
-      for (let x = centred(s.w, 36); x < s.w; x += 36) {
-        for (let y = firstRow(s, 18, 36); y < s.bottom + 36; y += 36) {
-          const n = near(s, x, y, 220)
+      for (let j = Math.max(0, Math.floor(s.top / row) - 1); j * row < s.bottom + row; j++) {
+        const y = row * (j + 0.5)
+        for (let x = left - (j % 2 ? 0 : gap / 2); x < s.w + size; x += gap) {
+          const n = near(s, x, y, 320)
           if (!n || !s.pointer) {
-            rest.moveTo(x - 3, y - 3)
-            rest.lineTo(x + 3, y - 3)
-            rest.lineTo(x + 3, y + 3)
+            rest.moveTo(x - size, y - size)
+            rest.lineTo(x + size, y - size)
+            rest.lineTo(x + size, y + size)
             continue
           }
           // Eased, so the field bends instead of snapping at its edge.
           const k = n * n * (3 - 2 * n)
-          const arm = 3 + k * 2
+          const arm = size + k * 2
+          const to = Math.atan2(s.pointer.y - y, s.pointer.x - x) + Math.PI / 4
           s.ctx.save()
           s.ctx.translate(x, y)
-          s.ctx.rotate(Math.atan2(Math.sin(Math.atan2(s.pointer.y - y, s.pointer.x - x) + Math.PI / 4), Math.cos(Math.atan2(s.pointer.y - y, s.pointer.x - x) + Math.PI / 4)) * k)
+          // The short way round.
+          s.ctx.rotate(Math.atan2(Math.sin(to), Math.cos(to)) * k)
           const glow = s.lit ? k : 0
-          s.ctx.strokeStyle = rgba(blend(s.ink, s.accent, glow * 3), (0.13 + glow * 0.45) * s.strength)
+          s.ctx.strokeStyle = rgba(blend(s.ink, s.accent, glow * 3), (0.16 + glow * 0.45) * s.strength)
           s.ctx.beginPath()
           s.ctx.moveTo(-arm, -arm)
           s.ctx.lineTo(arm, -arm)
@@ -259,7 +265,7 @@ const corners: Texture = {
           s.ctx.restore()
         }
       }
-      s.ctx.strokeStyle = rgba(s.ink, 0.13 * s.strength)
+      s.ctx.strokeStyle = rgba(s.ink, 0.16 * s.strength)
       s.ctx.stroke(rest)
     },
   }),
