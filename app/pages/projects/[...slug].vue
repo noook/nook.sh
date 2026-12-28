@@ -75,7 +75,7 @@ const enlarged = ref<LightboxImage | null>(null)
     <!-- Hero image -->
     <div
       v-if="project.image"
-      class="aspect-video rounded-lg overflow-hidden mb-8"
+      class="aspect-video rounded-lg overflow-hidden mb-8 ring ring-default dark:ring-0"
     >
       <NuxtImg
         :src="project.image"

@@ -27,15 +27,16 @@
   --fs-caption: 32px;
 
   --accent: #58b760;
-  --bg: #f5f6f4;
-  --surface: #ffffff;
-  --surface-2: #f1f2ef;
-  --text: #151815;
-  --muted: #6d736d;
-  --faint: #a9aea8;
-  --rule: #e0e3df;
-  --border: #e4e6e3;
-  --border-strong: #c8ccc7;
+  /* light: the site's hanji paper, `--paper` in app/assets/css/main.css */
+  --bg: #f7f4ed;
+  --surface: #fffdf9;
+  --surface-2: #f2eee4;
+  --text: #1a1714;
+  --muted: #6e675c;
+  --faint: #a39b8d;
+  --rule: #e4dfd3;
+  --border: #e6e1d6;
+  --border-strong: #cdc6b8;
 }
 :root[data-theme='dark'] {
   --bg: #0b0d0e;

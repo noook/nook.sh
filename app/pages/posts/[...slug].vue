@@ -97,7 +97,7 @@ const titleTransitionStyle = computed(() => transitionStyle('post-title', route.
     <!-- Hero image -->
     <div
       v-if="post.image"
-      class="aspect-video rounded-lg overflow-hidden mb-8 relative"
+      class="aspect-video rounded-lg overflow-hidden mb-8 relative ring ring-default dark:ring-0"
     >
       <NuxtImg
         :src="post.image"
