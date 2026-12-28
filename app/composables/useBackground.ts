@@ -17,7 +17,6 @@ export const useBackground = createGlobalState(() => {
 
   const reducedMotion = usePreferredReducedMotion()
   const narrow = useMediaQuery('(max-width: 639px)')
-  const wide = useMediaQuery('(min-width: 1024px)')
   const touch = useMediaQuery('(pointer: coarse)')
   // By the screen, not the window: turning a phone doesn't make it a tablet.
   const device: Device = !touch.value ? 'desktop' : Math.min(screen.width, screen.height) < 640 ? 'phone' : 'tablet'
@@ -29,6 +28,24 @@ export const useBackground = createGlobalState(() => {
   const canSlide = CSS.supports('animation-timeline', 'scroll()')
   /** the scroll setting, as this texture and this browser can do it */
   const mode = computed(() => current.value?.screen || (scroll.value === 'slow' && !canSlide) ? 'pinned' : scroll.value)
+
+  /** what this browser was shown, latest last, until it has seen them all */
+  const seen = useLocalStorage<string[]>('nook-backgrounds', [])
+  watch(texture, (id) => {
+    if (id) seen.value = [...seen.value.filter(s => s !== id), id]
+  }, { flush: 'sync' })
+
+  /** At random, but each of them once before any comes back, and never the same
+   * one twice in a row. */
+  function draw(from: string[]) {
+    let left = from.filter(id => !seen.value.includes(id))
+    if (!left.length) {
+      const last = seen.value.at(-1)
+      seen.value = seen.value.filter(id => !from.includes(id))
+      left = from.length > 1 ? from.filter(id => id !== last) : from
+    }
+    return left[Math.floor(Math.random() * left.length)]
+  }
 
   /** Shows a texture the way it was settled. */
   function dress(id: string, colorMode: string) {
@@ -42,5 +59,5 @@ export const useBackground = createGlobalState(() => {
   /** how far down the drawing the pointer is, per pixel scrolled */
   const rate = () => scrolls.find(s => s.value === mode.value)?.rate ?? 0
 
-  return { texture, scroll, strength, calm, motion, bolder, wander, light, reducedMotion, narrow, wide, touch, device, current, idle, canSlide, mode, rate, dress }
+  return { texture, scroll, strength, calm, motion, bolder, wander, light, reducedMotion, narrow, touch, device, current, idle, canSlide, mode, rate, draw, dress }
 })
