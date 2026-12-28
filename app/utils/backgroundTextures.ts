@@ -416,14 +416,18 @@ const maehwa: Texture = {
       draw(s) {
         // A branch every so often down the page, from one side then the other,
         // and more of them when the page turns out to be longer.
+        // On a phone both sides meet over the text: shorter, further apart and
+        // with few flowers.
+        const narrow = s.w < 640
+        const apart = narrow ? 300 : 190
         while (planted < s.h) {
-          const y = planted + 40 + Math.random() * 110
+          const y = planted + 40 + Math.random() * (apart - 80)
           tips.push({ x: left ? -5 : s.w + 5, y, a: left ? 0.15 : Math.PI - 0.15, depth: 0 })
-          for (let i = 0; i < 5; i++) {
-            add(s, { kind: 'petal', x: Math.random() * s.w, y: planted + Math.random() * 190, r: 2 + Math.random() * 2, turn: Math.random() * 1.57 })
+          for (let i = 0; i < (narrow ? 2 : 5); i++) {
+            add(s, { kind: 'petal', x: Math.random() * s.w, y: planted + Math.random() * apart, r: 2 + Math.random() * 2, turn: Math.random() * 1.57 })
           }
           left = !left
-          planted += 190
+          planted += apart
         }
         const grown: Tip[] = []
         for (const tip of tips) {
@@ -439,16 +443,16 @@ const maehwa: Texture = {
           add(s, { kind: 'twig', x1: tip.x, y1: tip.y, x2: x, y2: y, width: Math.max(0.6, 3.6 * 0.91 ** tip.depth) })
           const depth = tip.depth + 1
           const inside = x > -50 && x < s.w + 50
-          const keep = inside && depth < 36 && Math.random() < (depth < 16 ? 0.98 : 0.88)
+          const keep = inside && depth < (narrow ? 25 : 36) && Math.random() < (depth < 16 ? 0.98 : 0.88)
           if (keep) grown.push({ x, y, a, depth })
-          if (keep && Math.random() < 0.17) grown.push({ x, y, a: a + (Math.random() < 0.5 ? -1 : 1), depth: depth + 5 })
-          if (keep && depth > 5 && Math.random() < 0.2) {
+          if (keep && Math.random() < (narrow ? 0.13 : 0.17)) grown.push({ x, y, a: a + (Math.random() < 0.5 ? -1 : 1), depth: depth + 5 })
+          if (keep && depth > 5 && Math.random() < (narrow ? 0.11 : 0.2)) {
             const side = a + (Math.random() < 0.5 ? -1.57 : 1.57)
             const open = Math.random() < 0.35
             const away = open ? 6 : 3.5
             add(s, { kind: open ? 'blossom' : 'bud', x: x + Math.cos(side) * away, y: y + Math.sin(side) * away, r: open ? 2.4 + Math.random() * 1.6 : 2.5 + Math.random(), turn: a })
           }
-          if (!keep && inside) add(s, { kind: 'blossom', x, y, r: 2.8 + Math.random() * 2.2, turn: Math.random() * 1.57 })
+          if (!keep && inside && (!narrow || Math.random() < 0.8)) add(s, { kind: 'blossom', x, y, r: 2.8 + Math.random() * 2.2, turn: Math.random() * 1.57 })
         }
         tips = grown
       },
