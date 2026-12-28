@@ -42,7 +42,7 @@ const verdicts = computed(() => {
     if (isOut(votes.value, device, id)) found[id] = 'disliked'
     else if (mine.some(v => v.liked)) found[id] = 'liked'
     else if (whole.length) found[id] = 'disliked'
-    else if (device === 'desktop' && settledFor(id, 'dark')) found[id] = 'liked'
+    else found[id] = settledFor(device, id, colorMode.value) ? 'liked' : 'disliked'
   }
   return found
 })
@@ -53,12 +53,11 @@ function draw<T>(from: T[], not?: T) {
   return (others.length ? others : from)[Math.floor(Math.random() * (others.length || from.length))]
 }
 
-// "Surprise me" draws one per visit, the way esm.dev does: one not judged here
-// yet while there are some, then any that wasn't disliked.
+// "Surprise me" draws one per visit, the way esm.dev does, leaving out what is
+// disliked here.
 function pick(not?: Texture) {
-  const fresh = textures.filter(t => !verdicts.value[t.id])
   const left = textures.filter(t => verdicts.value[t.id] !== 'disliked')
-  return draw(fresh.length ? fresh : left.length ? left : textures, not)!.id
+  return draw(left.length ? left : textures, not)!.id
 }
 const drawn = ref(pick())
 // Asking about one texture after another, instead of trying them freely.
@@ -371,12 +370,11 @@ function wear(c: Combo) {
 }
 
 // Each texture has its own scroll, strength and so on: as liked on this device,
-// or as settled on desktop until then.
+// or as settled until then.
 function dress(id: string) {
   const own = finalists(votes.value, device, colorMode.value).find(c => c.texture === id)
   if (own) return wear(own)
-  const found = settledFor(id, colorMode.value)
-  if (!found) return
+  const found = settledFor(device, id, colorMode.value) ?? settledFor(device, id, 'dark')!
   strength.value = strengths.find(s => s.label === found.strength)!.value
   if (!textures.find(t => t.id === id)?.screen) scroll.value = found.scroll
   if (wide.value) calm.value = found.calm
@@ -413,8 +411,14 @@ function shuffle() {
 // A texture can be strong in light and faint in dark.
 let held = false
 watch(() => colorMode.value, () => {
-  if (!held && !guided.value && current.value) dress(current.value.id)
+  const keep = held || guided.value || !current.value
   held = false
+  if (keep) return
+  // Drawn, but not wanted in this mode: another one takes its place.
+  const drawnOut = verdicts.value[current.value!.id] === 'disliked'
+  if (drawnOut && choice.value === 'liked') shuffle()
+  else if (drawnOut && choice.value === 'random') surprise()
+  else dress(current.value!.id)
 })
 function showAnswers(from: Device, texture: string) {
   const found = [colorMode.value, otherMode.value].flatMap(m => finalists(votes.value, from, m)).find(c => c.texture === texture)
@@ -788,7 +792,7 @@ useEventListener('click', (e: MouseEvent) => {
               name="i-lucide-shuffle"
               class="size-4"
             />
-            {{ pool.length ? `shuffle my likes (${pool.length} on ${device})` : `nothing liked on ${device} yet` }}
+            {{ pool.length ? `shuffle my likes (${pool.length} on ${device}, ${colorMode.value})` : `nothing liked on ${device} in ${colorMode.value}` }}
           </button>
           <p
             v-if="!votes.length"
