@@ -9,13 +9,13 @@ const props = defineProps<{ driven?: boolean }>()
 
 const colorMode = useColorMode()
 const appConfig = useAppConfig()
-const { texture, strength, calm, motion, bolder, wander, light, reducedMotion, narrow, touch, device, current, idle, mode, rate, dress } = useBackground()
+const { texture, strength, calm, motion, bolder, wander, light, reducedMotion, narrow, touch, device, current, idle, mode, rate, draw, dress } = useBackground()
 
 if (!props.driven) {
   // Another one only if this one isn't wanted in the new colour mode.
   watch(() => colorMode.value, (now) => {
     const wanted = settledTextures(device, now)
-    if (!texture.value || !wanted.includes(texture.value)) texture.value = wanted[Math.floor(Math.random() * wanted.length)]!
+    if (!texture.value || !wanted.includes(texture.value)) texture.value = draw(wanted)!
     dress(texture.value, now)
   }, { immediate: true })
 }

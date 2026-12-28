@@ -4,7 +4,7 @@
 // `?bg=changsal` opens a page with that texture.
 // Likes and dislikes are kept per device; `?lab=<list>` adds another device's.
 import { scrolls, settledFor, strengths, type Device } from '~/utils/backgroundLooks'
-import { textures, type Texture } from '~/utils/backgroundTextures'
+import { textures } from '~/utils/backgroundTextures'
 import { comboKey, decodeVotes, describeCombo, finalists, groupVotes, isOut, mergeVotes, nextStep, sameAnswer, textureName, texturesLeft, voteKey, votesAsText, type Combo, type Question, type Setting, type Switch, type Vote } from '~/utils/backgroundVotes'
 import { THEME_STORAGE_KEY } from '~/utils/theme'
 
@@ -13,7 +13,7 @@ const colorMode = useColorMode()
 const appConfig = useAppConfig()
 
 // The same refs the background is drawn from, remembered on this device.
-const { strength, calm, motion, scroll, bolder, wander, light, reducedMotion, narrow, touch, device, current, idle, canSlide, mode, texture, dress: settle } = useBackground()
+const { strength, calm, motion, scroll, bolder, wander, light, reducedMotion, narrow, touch, device, current, idle, canSlide, mode, texture, draw, dress: settle } = useBackground()
 useLocalStorage('nook-lab-strength', strength)
 useLocalStorage('nook-lab-calm', calm)
 useLocalStorage('nook-lab-motion', motion)
@@ -41,17 +41,11 @@ const verdicts = computed(() => {
   return found
 })
 
-// Any of them but the one given, unless it is the only one.
-function draw<T>(from: T[], not?: T) {
-  const others = from.filter(one => one !== not)
-  return (others.length ? others : from)[Math.floor(Math.random() * (others.length || from.length))]
-}
-
 // "Surprise me" draws one per visit, the way esm.dev does, leaving out what is
 // disliked here.
-function pick(not?: Texture) {
+function pick() {
   const left = textures.filter(t => verdicts.value[t.id] !== 'disliked')
-  return draw(left.length ? left : textures, not)!.id
+  return draw((left.length ? left : textures).map(t => t.id))!
 }
 const drawn = ref(pick())
 // Asking about one texture after another, instead of trying them freely.
@@ -69,7 +63,7 @@ watch(() => choice.value === 'random' || choice.value === 'liked' ? drawn.value 
 
 function surprise() {
   guided.value = false
-  drawn.value = pick(current.value)
+  drawn.value = pick()
   choice.value = 'random'
   dress(drawn.value)
 }
@@ -202,12 +196,12 @@ function show(v: Combo) {
 // kind of device.
 const pool = computed(() => textures.filter(t => verdicts.value[t.id] === 'liked'))
 function shuffle() {
-  const next = draw(pool.value, current.value)
+  const next = draw(pool.value.map(t => t.id))
   if (!next) return surprise()
   guided.value = false
-  drawn.value = next.id
+  drawn.value = next
   choice.value = 'liked'
-  dress(next.id)
+  dress(next)
 }
 
 // A texture can be strong in light and faint in dark.
