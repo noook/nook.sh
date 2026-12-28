@@ -48,7 +48,8 @@ let elapsed = 0
 let tick = 0
 let last = 0
 let dirty = true
-const size = { w: 0, h: 0, madeAt: 0 }
+// `h` is the drawing, `view` the canvas showing the part that starts at `top`.
+const size = { w: 0, h: 0, view: 0, top: 0, dpr: 1, madeAt: 0 }
 
 // Theme colours arrive as oklch() and friends: paint one pixel to read them as RGB.
 function resolve(variable: string): Rgb {
@@ -66,17 +67,41 @@ function repaint() {
   dirty = true
 }
 
-// The canvas is as tall as the screen with the phone's toolbar hidden, so
-// scrolling there doesn't resize it. Setting its size also wipes it.
+// Puts the canvas where the mode wants it, and says how big everything is.
+function measure(el: HTMLCanvasElement) {
+  const page = Math.max(document.body.offsetHeight, window.innerHeight)
+  const room = page - window.innerHeight
+  const style = el.style
+  style.position = style.top = style.height = style.animation = ''
+  style.removeProperty('animation-timeline')
+  if (mode.value === 'page') {
+    style.position = 'absolute'
+    style.height = `${Math.min(page, window.innerHeight * 2)}px`
+  }
+  else if (mode.value === 'slow') {
+    const extra = Math.round(room * rate())
+    style.height = `calc(100lvh + ${extra}px)`
+    style.setProperty('--lab-extra', `${extra}px`)
+    style.animation = 'lab-slide linear both'
+    style.setProperty('animation-timeline', 'scroll(root)')
+  }
+  // Otherwise the class keeps it as tall as the screen with a phone's toolbar
+  // hidden, so scrolling doesn't resize it.
+  const view = el.clientHeight
+  return { w: el.clientWidth, view, h: mode.value === 'page' ? page : view }
+}
+
+// Setting a canvas's size also wipes it, so this is followed by a repaint.
 function fit(el: HTMLCanvasElement) {
-  size.w = el.clientWidth
-  size.h = el.clientHeight
-  // A canvas as long as a post has to drop resolution to fit in memory.
-  const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(12e6 / (size.w * size.h)))
-  el.width = size.w * dpr
-  el.height = size.h * dpr
+  Object.assign(size, measure(el))
+  size.top = mode.value === 'page' ? Math.round(Math.max(0, Math.min(window.scrollY - (size.view - window.innerHeight) / 2, size.h - size.view))) : 0
+  if (mode.value === 'page') el.style.top = `${size.top}px`
+  // A large canvas has to drop resolution to fit in memory.
+  size.dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(12e6 / (size.w * size.view)))
+  el.width = size.w * size.dpr
+  el.height = size.view * size.dpr
   ctx = el.getContext('2d')!
-  ctx.scale(dpr, dpr)
+  ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, -size.top * size.dpr)
   repaint()
 }
 
@@ -91,30 +116,40 @@ function restart() {
   last = 0
 }
 
-// Scrolling with the page: a longer canvas, slid up as the page goes down.
-const rate = computed(() => current.value?.screen ? 0 : scrolls.find(s => s.value === scroll.value)?.rate ?? 0)
-const extra = ref(0)
-let offset = 0
+// Nothing here moves the canvas from a scroll event: the browser has scrolled
+// the page before the script hears of it, so the texture would trail behind.
+// "With page" puts the canvas in the page. "Slow" ties it to the scroll in CSS.
+const canSlide = CSS.supports('animation-timeline', 'scroll()')
+const mode = computed(() => {
+  if (current.value?.screen || (scroll.value === 'slow' && !canSlide)) return 'pinned'
+  return scroll.value
+})
+const options = canSlide ? scrolls : scrolls.filter(s => s.value !== 'slow')
 
-function measure() {
-  const room = document.documentElement.scrollHeight - window.innerHeight
-  extra.value = Math.round(Math.min(Math.max(0, room) * rate.value, 4000))
-  slide()
-}
+// How far down the drawing the pointer is, per pixel scrolled.
+const rate = () => scrolls.find(s => s.value === mode.value)?.rate ?? 0
 
-function slide() {
+// With the page, the canvas covers two screens and is moved on before its edge
+// comes into view. It is redrawn in the same frame, so the move doesn't show.
+function follows() {
   const el = canvas.value
-  if (!el) return
-  offset = Math.min(window.scrollY * rate.value, extra.value)
-  el.style.transform = offset ? `translate3d(0, ${-offset}px, 0)` : ''
+  if (!el || mode.value !== 'page') return
+  const view = window.innerHeight
+  const y = window.scrollY
+  const margin = view / 4
+  if (y >= size.top + margin && y + view <= size.top + size.view - margin) return
+  const top = Math.round(Math.max(0, Math.min(y - (size.view - view) / 2, size.h - size.view)))
+  if (top === size.top) return
+  size.top = top
+  el.style.top = `${top}px`
+  ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, -top * size.dpr)
+  dirty = true
+  last = 0
 }
 
-useResizeObserver(() => document.body, useDebounceFn(measure, 200))
 useEventListener('scroll', () => {
-  slide()
-  if (pointer && rate.value && !current.value?.inert) dirty = true
+  if (pointer && mode.value !== 'pinned' && !current.value?.inert) dirty = true
 }, { passive: true })
-watch(rate, measure)
 
 // Where the light is when nothing is pointing: a slow figure of eight.
 let light = { x: 0, y: 0 }
@@ -124,15 +159,20 @@ function drift(now: number) {
     x: size.w * (0.5 + 0.42 * Math.sin(t * 0.34)),
     y: window.innerHeight * (0.5 + 0.36 * Math.sin(t * 0.23)),
   }
-  light = { x: light.x + (to.x - light.x) * 0.25, y: light.y + (to.y - light.y) * 0.25 }
+  // Under a finger it keeps up exactly; on its own it glides.
+  const k = pointer ? 1 : 0.08
+  light = { x: light.x + (to.x - light.x) * k, y: light.y + (to.y - light.y) * k }
   return light
 }
 
 function resize() {
   const el = canvas.value
-  if (!el || (el.clientWidth === size.w && el.clientHeight === size.h)) return
+  if (!el) return
+  const next = measure(el)
+  if (mode.value === 'page') el.style.top = `${size.top}px`
+  if (next.w === size.w && next.h === size.h && next.view === size.view) return
   // A turned tablet is another page: what was grown for the old one won't fit.
-  if (Math.abs(el.clientWidth - size.madeAt) > size.madeAt / 4) restart()
+  if (Math.abs(next.w - size.madeAt) > size.madeAt / 4) restart()
   else fit(el)
 }
 
@@ -147,10 +187,11 @@ useRafFn(() => {
   const still = !motion.value || reducedMotion.value === 'reduce'
   const animate = texture.moving && !still
   if (animate) elapsed += step / 1000
+  follows()
   const drifting = touch.value && wander.value && !still && !texture.inert
   if (!animate && !drifting && !dirty) return
   // A few milliseconds of slack, or frame jitter halves the rate.
-  if (now - last < 1000 / (dirty ? 30 : texture.fps ?? 30) - 4) return
+  if (now - last < 1000 / (dirty || pointer ? 60 : texture.fps ?? 30) - 4) return
   last = now
   const full = dirty
   dirty = false
@@ -159,18 +200,20 @@ useRafFn(() => {
     ctx,
     w: size.w,
     h: size.h,
+    top: size.top,
+    bottom: size.top + size.view,
     // Without motion, a moving texture is frozen a little way in.
     t: animate ? elapsed : Math.max(elapsed, 4),
     still,
     // Asking for less motion also stops things following the cursor.
-    pointer: reducedMotion.value === 'reduce' || !at ? null : { x: at.x, y: at.y + offset },
+    pointer: reducedMotion.value === 'reduce' || !at ? null : { x: at.x, y: at.y + window.scrollY * rate() },
     strength: strength.value * (narrow.value && bolder.value ? 1.7 : 1),
     ink,
     accent,
   }
-  if (!texture.keeps) ctx.clearRect(0, 0, size.w, size.h)
+  if (!texture.keeps) ctx.clearRect(0, size.top, size.w, size.view)
   else if (full) {
-    ctx.clearRect(0, 0, size.w, size.h)
+    ctx.clearRect(0, size.top, size.w, size.view)
     running.repaint?.(scene)
   }
   if (texture.keeps && !animate) {
@@ -186,10 +229,12 @@ onMounted(() => {
   const asked = route.query.bg
   if (typeof asked === 'string') choice.value = asked
   restart()
-  measure()
 })
+watch(mode, () => canvas.value && fit(canvas.value))
 watchEffect(() => document.documentElement.toggleAttribute('data-lab-glass', glass.value))
-useResizeObserver(canvas, useDebounceFn(resize, 200))
+const resized = useDebounceFn(resize, 200)
+useResizeObserver(() => document.body, resized)
+useEventListener('resize', resized)
 // A still texture drawn before its font arrived (Jamo) is painted again.
 useEventListener(document.fonts, 'loadingdone', () => {
   dirty = true
@@ -217,7 +262,7 @@ useEventListener(document, 'mouseleave', () => follow(null))
 // `click`, so that scrolling on a phone doesn't play a move.
 useEventListener('click', (e: MouseEvent) => {
   if ((e.target as HTMLElement).closest('a, button, input, label, aside, pre, figure, p, li, h1, h2, h3')) return
-  running?.press?.(e.clientX, e.clientY + offset)
+  running?.press?.(e.clientX, e.clientY + window.scrollY * rate())
   if (!current.value?.inert) dirty = true
 })
 </script>
@@ -228,7 +273,6 @@ useEventListener('click', (e: MouseEvent) => {
       ref="canvas"
       aria-hidden="true"
       class="pointer-events-none fixed top-0 left-0 -z-10 h-lvh w-full print:hidden"
-      :style="extra ? { height: `calc(100lvh + ${extra}px)` } : undefined"
       :class="calm ? 'mask-[linear-gradient(to_right,black,black_calc(50%-30rem),rgb(0_0_0/0.25)_calc(50%-22rem),rgb(0_0_0/0.25)_calc(50%+22rem),black_calc(50%+30rem),black)]' : ''"
     />
 
@@ -301,7 +345,7 @@ useEventListener('click', (e: MouseEvent) => {
         <div class="flex items-center gap-1">
           <span class="pr-1 text-muted">scroll</span>
           <button
-            v-for="s in scrolls"
+            v-for="s in options"
             :key="s.value"
             type="button"
             class="flex-1 cursor-pointer py-0.5 ring-1"
@@ -375,6 +419,12 @@ useEventListener('click', (e: MouseEvent) => {
 </template>
 
 <style>
+@keyframes lab-slide {
+  to {
+    transform: translate3d(0, calc(var(--lab-extra) * -1), 0);
+  }
+}
+
 /* PROTOTYPE: let the texture through the cards and placeholders. */
 html[data-lab-glass] main .bg-default {
   background-color: color-mix(in oklab, var(--ui-bg) 45%, transparent);
