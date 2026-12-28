@@ -8,7 +8,7 @@ const time = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${St
 </script>
 
 <template>
-  <figure class="not-prose my-8 bg-default ring ring-default p-4 sm:p-5">
+  <figure class="not-prose my-8 bg-sheet ring ring-default p-4 sm:p-5">
     <div class="mb-4 flex gap-4 font-mono text-xs text-muted">
       <span class="flex items-center gap-1.5"><span class="size-2.5 bg-accented" />{{ props.slow }}</span>
       <span class="flex items-center gap-1.5"><span class="size-2.5 bg-primary" />{{ props.fast }}</span>

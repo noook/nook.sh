@@ -194,7 +194,7 @@ const enlarged = ref<LightboxImage | null>(null)
         v-for="post in relatedPosts"
         :key="post.path"
         :to="post.path"
-        class="group mb-3 block rounded-md border border-default bg-default p-4 hover:border-primary/50"
+        class="group mb-3 block rounded-md border border-default bg-sheet p-4 hover:border-primary/50"
       >
         <span class="font-mono text-xs text-dimmed">{{ post.date }}</span>
         <span class="mt-1 block font-semibold text-highlighted group-hover:text-primary">{{ post.title }}</span>

@@ -24,7 +24,7 @@ function enlarge() {
   <figure class="not-prose my-8">
     <button
       type="button"
-      class="mx-auto block w-full cursor-zoom-in overflow-hidden rounded-xl bg-default ring ring-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      class="mx-auto block w-full cursor-zoom-in overflow-hidden rounded-xl bg-sheet ring ring-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       :class="props.phone ? 'max-w-[300px]' : ''"
       :aria-label="`Enlarge: ${props.alt}`"
       @click="enlarge"

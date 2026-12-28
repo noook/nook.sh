@@ -58,29 +58,24 @@
 }
 
 /* Light mode sits on hanji, Korean mulberry paper, rather than on pure white,
-   which is hard on the eyes. What lies on it is the same paper, darker, and the
+   which is hard on the eyes. Three sheets of it: the page, cards a little lighter
+   (`bg-sheet`), and a darker one for the covers and what lies on a card. The
    greys go one step down to stay as readable as they were on white.
-   The colour is also in useSiteHead.ts, for the browser's own bars. */
+   Also in useSiteHead.ts, for the browser's own bars, and in covers-src. */
 html:not(.dark) {
-  --paper: #f7f4ed;
-  --paper-ink: #292018;
-  --ui-bg: var(--paper);
-  --ui-bg-muted: color-mix(in oklab, var(--paper-ink) 3%, var(--paper));
-  --ui-bg-elevated: color-mix(in oklab, var(--paper-ink) 6%, var(--paper));
-  --ui-bg-accented: color-mix(in oklab, var(--paper-ink) 12%, var(--paper));
-  --ui-border: color-mix(in oklab, var(--paper-ink) 14%, var(--paper));
-  --ui-border-muted: color-mix(in oklab, var(--paper-ink) 14%, var(--paper));
-  --ui-border-accented: color-mix(in oklab, var(--paper-ink) 24%, var(--paper));
+  --sheet: #fcfbf8;
+  --ui-bg: #f6f4ef;
+  --ui-bg-muted: #f2eee6;
+  --ui-bg-elevated: #eee9df;
+  --ui-bg-accented: #e3dccf;
+  --ui-border: #dcd6ca;
+  --ui-border-muted: #dcd6ca;
+  --ui-border-accented: #c5bdae;
   --ui-text-dimmed: var(--ui-color-neutral-500);
   --ui-text-muted: var(--ui-color-neutral-600);
 }
 
-/* Ink is black on grey: no warmth in it. */
-html[data-theme='ink']:not(.dark) {
-  --paper: #f4f4f4;
-  --paper-ink: #171717;
-}
-
+/* Ink stays black. */
 html:not(.dark, [data-theme='ink']) {
   --ui-primary: var(--ui-color-primary-600);
 }
@@ -95,7 +90,17 @@ html:not(.dark, [data-theme='ink']) {
      framed gets a solid background, which stops at an edge one can see: a border,
      a box, the walls of the house. Without one, the texture looks cut out. */
   article table {
-    background-color: var(--ui-bg);
+    @apply bg-sheet;
+  }
+}
+
+/* For what is framed: `bg-default`, and in light a sheet lighter than the page.
+   It changes `--ui-bg` itself, so that `bg-default` inside is the same sheet. */
+@utility bg-sheet {
+  background-color: var(--ui-bg);
+
+  html:not(.dark) & {
+    --ui-bg: var(--sheet);
   }
 }
 
