@@ -1,6 +1,6 @@
 // For the background devtools: the likes and dislikes given there, the questions
 // that lead through them, and the text they travel in from one device to another.
-import { scrolls, type Device } from './backgroundLooks'
+import { scrolls, settledFor, type Device } from './backgroundLooks'
 import { textures } from './backgroundTextures'
 
 const devices: Device[] = ['phone', 'tablet', 'desktop']
@@ -75,8 +75,6 @@ export interface Setting {
   mode: string
   /** the scroll settings this browser can do */
   scrolls: string[]
-  /** whether there is room around the text for "calmer" to mean anything */
-  calm: boolean
 }
 
 export interface Step {
@@ -110,7 +108,7 @@ function openQuestion(votes: Vote[], setting: Setting, id: string): Step | undef
   if (next) return { ...step, about: 'strength', strength: next, calm: wantsCalm(votes, device, id) ?? false, at: asked.length + 1, of: 3 }
 
   const strength = asked.find(v => v.liked)?.strength
-  if (setting.calm && strength && wantsCalm(votes, device, id) === undefined) {
+  if (strength && wantsCalm(votes, device, id) === undefined) {
     return { ...step, about: 'calm', strength, calm: true, at: 1, of: 1 }
   }
 }
@@ -134,7 +132,8 @@ export function finalists(votes: Vote[], device: Device, mode: string): Combo[] 
     .filter(v => v.liked && (v.mode === mode || !looks.some(o => o.texture === v.texture && o.mode === mode)))
     .map(({ about, liked: _, ...combo }) => {
       if (!about) return combo
-      const calm = wantsCalm(votes, device, combo.texture)
+      // Phones were not asked at first.
+      const calm = wantsCalm(votes, device, combo.texture) ?? settledFor(device, combo.texture, mode)?.calm
       return {
         ...combo,
         scroll: likedScroll(votes, device, combo.texture) ?? combo.scroll,

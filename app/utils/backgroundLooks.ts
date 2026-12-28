@@ -29,35 +29,35 @@ const settled: Record<string, { desktop: Look, phone: Look }> = {
   },
   corners: {
     desktop: { scroll: 'page', strength: 'normal', calm: true, lit: true },
-    phone: { scroll: 'page', strength: 'normal', calm: false, lit: true, light: null },
+    phone: { scroll: 'page', strength: 'normal', calm: true, lit: true, light: null },
   },
   truchet: {
     desktop: { scroll: 'pinned', strength: 'normal', calm: true, light: { strength: 'strong' } },
-    phone: { scroll: 'pinned', strength: 'normal', calm: false, ...faintInLight },
+    phone: { scroll: 'pinned', strength: 'normal', calm: true, ...faintInLight },
   },
   maze: {
     desktop: { scroll: 'page', strength: 'faint', calm: false, light: { strength: 'normal', calm: true } },
-    phone: { scroll: 'page', strength: 'faint', calm: false },
+    phone: { scroll: 'page', strength: 'faint', calm: false, light: { calm: true } },
   },
   sansu: {
     desktop: { scroll: 'pinned', strength: 'normal', calm: true },
-    phone: { scroll: 'pinned', strength: 'normal', calm: false, ...faintInLight },
+    phone: { scroll: 'pinned', strength: 'normal', calm: true, ...faintInLight },
   },
   baduk: {
     desktop: { scroll: 'slow', strength: 'normal', calm: true, light: { strength: 'strong' } },
-    phone: { scroll: 'slow', strength: 'normal', calm: false, ...faintInLight },
+    phone: { scroll: 'slow', strength: 'normal', calm: true, ...faintInLight },
   },
   life: {
     desktop: { scroll: 'slow', strength: 'normal', calm: true, lit: true },
-    phone: { scroll: 'slow', strength: 'normal', calm: false, lit: true },
+    phone: { scroll: 'slow', strength: 'normal', calm: true, lit: true },
   },
   river: {
     desktop: { scroll: 'slow', strength: 'normal', calm: true },
-    phone: { scroll: 'slow', strength: 'normal', calm: false, ...faintInLight },
+    phone: { scroll: 'slow', strength: 'normal', calm: true, ...faintInLight },
   },
   maehwa: {
     desktop: { scroll: 'slow', strength: 'normal', calm: true, light: { strength: 'strong' } },
-    phone: { scroll: 'slow', strength: 'normal', calm: false, ...faintInLight },
+    phone: { scroll: 'slow', strength: 'normal', calm: true, ...faintInLight },
   },
 }
 /** Nothing where it is not wanted. A tablet goes by the desktop. */
