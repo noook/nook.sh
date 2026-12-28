@@ -241,7 +241,7 @@ useEventListener('click', (e: MouseEvent) => {
     ref="canvas"
     aria-hidden="true"
     class="pointer-events-none fixed top-0 left-0 -z-10 h-lvh w-full transition-opacity duration-500 motion-reduce:transition-none print:hidden"
-    :class="[shown ? '' : 'opacity-0', calm && wide ? 'mask-[linear-gradient(to_right,black,black_calc(50%-34rem),rgb(0_0_0/0.55)_calc(50%-19rem),rgb(0_0_0/0.55)_calc(50%+19rem),black_calc(50%+34rem),black)]' : '']"
+    :class="[shown ? '' : 'opacity-0', calm && wide ? 'mask-[linear-gradient(to_right,black,black_calc(50%-34rem),rgb(0_0_0/0.48)_calc(50%-19rem),rgb(0_0_0/0.48)_calc(50%+19rem),black_calc(50%+34rem),black)]' : '']"
   />
 </template>
 
