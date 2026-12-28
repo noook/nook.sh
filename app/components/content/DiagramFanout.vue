@@ -9,7 +9,7 @@ const props = defineProps<{ from: Node, branches: Branch[], to: Node, caption?: 
 <template>
   <figure class="not-prose my-8">
     <div class="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:gap-3">
-      <div class="rounded-md bg-primary/10 px-3 py-2.5 text-center ring-1 ring-primary/60 sm:w-36">
+      <div class="rounded-md bg-primary-soft px-3 py-2.5 text-center ring-1 ring-primary/60 sm:w-36">
         <span class="block text-sm font-semibold text-primary">{{ props.from.label }}</span>
         <span
           v-if="props.from.note"

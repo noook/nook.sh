@@ -139,19 +139,19 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
     </section>
 
     <!-- A sibling of the sections, so it can stay stuck along the whole page.
-         Its background and hairline are one pseudo-element, clipped to the
-         column at rest and opened to the screen edges once stuck: only paint
-         changes, so nothing on the page moves. -->
+         At rest it is only text on the page. Once stuck, its background and
+         hairline fade in from one screen edge to the other: only paint changes,
+         so nothing on the page moves. -->
     <nav
       ref="nav"
       aria-label="Sections"
       :data-stuck="stuck || undefined"
-      class="sticky top-(--ui-header-height) isolate z-40 py-2 before:absolute before:inset-0 before:-z-10 before:[border-image:linear-gradient(var(--ui-bg)_calc(100%-1px),var(--ui-border)_0)_fill_0//0_100vmax] before:[clip-path:inset(0)] before:transition-[clip-path] before:duration-300 before:ease-out data-stuck:before:[clip-path:inset(0_-100vmax)] motion-reduce:before:transition-none"
+      class="sticky top-(--ui-header-height) isolate z-40 py-2 before:absolute before:inset-0 before:-z-10 before:[border-image:linear-gradient(var(--ui-bg)_calc(100%-1px),var(--ui-border)_0)_fill_0//0_100vmax] before:[clip-path:inset(0_-100vmax)] before:opacity-0 before:transition-opacity before:duration-200 data-stuck:before:opacity-100 motion-reduce:before:transition-none"
     >
       <!-- One row at every width. On a phone it scrolls sideways, and keeps the current section in view. -->
       <div
         ref="strip"
-        class="-mx-4 -my-2 flex gap-1 overflow-x-auto px-4 py-2 [scrollbar-width:none] sm:mx-0 sm:px-0"
+        class="-mx-4 -my-2 flex gap-1 overflow-x-auto px-1 py-2 [scrollbar-width:none] sm:-mx-3 sm:px-0"
       >
         <UButton
           v-for="s in sections"
@@ -468,7 +468,7 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
         index="04"
         title="Computers"
       />
-      <article class="flex flex-wrap overflow-hidden rounded-lg ring ring-default">
+      <article class="flex flex-wrap overflow-hidden rounded-lg bg-default ring ring-default">
         <div class="relative min-h-95 flex-[1_1_260px]">
           <NuxtImg
             :src="setup.pc.photo.src"

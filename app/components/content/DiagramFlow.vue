@@ -16,8 +16,8 @@ const props = defineProps<{ steps: Step[], loop?: string, caption?: string }>()
         <li
           class="flex-1 rounded-md px-3 py-2.5 text-center"
           :class="step.dashed
-            ? 'border border-dashed border-accented'
-            : step.accent ? 'bg-primary/10 ring-1 ring-primary/60' : 'bg-elevated ring-1 ring-default'"
+            ? 'border border-dashed border-accented bg-default'
+            : step.accent ? 'bg-primary-soft ring-1 ring-primary/60' : 'bg-elevated ring-1 ring-default'"
         >
           <span
             class="block text-sm font-semibold"

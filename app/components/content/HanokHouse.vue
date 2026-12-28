@@ -52,11 +52,12 @@ const wings = computed(() => (['front', 'side'] as const).map(door => ({
       {{ visitor.line }}
     </p>
 
-    <!-- roof: rows of tiles, a sagging ridge and the raised eaves of a hanok -->
+    <!-- The roof: rows of tiles, a sagging ridge and the raised eaves of a hanok.
+         It covers the top of the walls, so no sky shows between them. -->
     <svg
       viewBox="0 0 600 90"
       preserveAspectRatio="none"
-      class="mt-3 block h-20 w-full sm:h-24"
+      class="relative mt-3 block h-20 w-full sm:h-24"
       aria-hidden="true"
     >
       <path
@@ -81,12 +82,12 @@ const wings = computed(() => (['front', 'side'] as const).map(door => ({
       />
     </svg>
 
-    <div class="mx-2 grid grid-cols-2 border-x-4 border-(--ui-text-highlighted)/70 sm:mx-6">
+    <div class="mx-2 -mt-7 grid grid-cols-2 bg-default sm:mx-6 sm:-mt-8">
       <div
         v-for="(wing, w) in wings"
         :key="wing.door"
-        class="flex flex-col gap-2 p-2 sm:p-3"
-        :class="w === 1 ? 'border-l-4 border-(--ui-text-highlighted)/70' : ''"
+        class="flex flex-col gap-2 border-l-4 border-(--ui-text-highlighted)/70 px-2 pt-8 pb-2 sm:px-3 sm:pt-10 sm:pb-3"
+        :class="w === 1 ? 'border-r-4' : ''"
       >
         <div class="border border-dashed border-accented px-2 py-1.5 text-center">
           <p class="text-xs font-semibold text-highlighted">
@@ -133,7 +134,7 @@ const wings = computed(() => (['front', 'side'] as const).map(door => ({
 
     <div
       class="mt-3 ml-auto flex w-full items-center gap-3 border-2 border-dashed px-3 py-2.5 transition-colors sm:w-2/3"
-      :class="open(props.shed.id) ? 'border-primary bg-primary/10' : 'border-accented'"
+      :class="open(props.shed.id) ? 'border-primary bg-primary-soft' : 'border-accented bg-default'"
     >
       <UIcon
         name="i-lucide-hammer"

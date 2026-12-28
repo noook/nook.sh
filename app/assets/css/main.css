@@ -63,12 +63,17 @@
     font-family: var(--font-heading);
   }
 
-  /* The page has a texture behind it. Text can sit on it, but a drawing, a
-     table or a list of specs would get lines through it. In the base layer, so
-     that one with a background of its own keeps it: it has to be opaque. */
-  article :is(figure, table, dl) {
+  /* The page has a texture behind it. Text can sit on it, but what is drawn or
+     framed gets a solid background, which stops at an edge one can see: a border,
+     a box, the walls of the house. Without one, the texture looks cut out. */
+  article table {
     background-color: var(--ui-bg);
   }
+}
+
+/* `bg-primary/10`, but solid. */
+@utility bg-primary-soft {
+  background-color: color-mix(in oklab, var(--ui-primary) 10%, var(--ui-bg));
 }
 
 /* In ink the accent is the text colour, so a link in a sentence looked like

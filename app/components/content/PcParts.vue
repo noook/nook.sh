@@ -7,12 +7,12 @@ const { data: setup } = await useAsyncData('uses-setup-parts', () => queryCollec
 <template>
   <dl
     v-if="setup"
-    class="not-prose text-base"
+    class="not-prose my-8 rounded-lg bg-default px-4 py-1 text-base ring ring-default sm:px-5"
   >
     <div
       v-for="p in setup.pc.parts"
       :key="p.label"
-      class="flex gap-3 border-b border-default py-2"
+      class="flex gap-3 border-default py-2.5 not-last:border-b"
     >
       <dt class="min-w-28 pt-0.5 font-mono text-xs text-muted">
         {{ p.label }}

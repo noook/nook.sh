@@ -19,7 +19,7 @@ function enlarge(img: Shot) {
 </script>
 
 <template>
-  <figure class="not-prose my-8 bg-transparent">
+  <figure class="not-prose my-8">
     <div class="grid gap-6 sm:grid-cols-2">
       <div
         v-for="img in props.images"

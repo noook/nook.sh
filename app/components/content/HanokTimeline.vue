@@ -8,11 +8,11 @@ const picked = ref(0)
 </script>
 
 <template>
-  <figure class="not-prose my-8">
-    <div class="relative">
+  <figure class="not-prose my-8 bg-default ring ring-default">
+    <div class="relative mx-2 py-4 sm:mx-4 sm:py-5">
       <span
         aria-hidden="true"
-        class="absolute inset-x-[7%] top-5 hidden h-px bg-accented sm:block"
+        class="absolute inset-x-[7%] top-10 hidden h-px bg-accented sm:block"
       />
       <div class="relative grid grid-cols-4 gap-y-3 sm:flex sm:justify-between">
         <button
@@ -46,7 +46,7 @@ const picked = ref(0)
     </div>
     <!-- All the stories share one cell, so the page doesn't jump when picking. -->
     <div
-      class="mt-3 grid ring ring-default p-4"
+      class="grid border-t border-default p-4 sm:p-5"
       aria-live="polite"
     >
       <div
@@ -72,7 +72,7 @@ const picked = ref(0)
     </div>
     <figcaption
       v-if="props.caption"
-      class="mt-2 font-mono text-xs text-muted"
+      class="px-4 pb-4 font-mono text-xs text-muted sm:px-5"
     >
       {{ props.caption }}
     </figcaption>
