@@ -11,7 +11,8 @@ const blackAsPrimary = computed(() => appConfig.theme.blackAsPrimary ? `:root { 
 useHead({
   meta: [
     { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-    { key: 'theme-color', name: 'theme-color', content: color },
+    // No `key`: with one, the browser adds a second tag next to the server's.
+    { name: 'theme-color', content: color },
   ],
   link: [
     // { rel: 'icon', type: 'image/svg+xml', href: '/icon.svg' },
