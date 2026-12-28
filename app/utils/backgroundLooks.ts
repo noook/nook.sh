@@ -21,7 +21,7 @@ const faintInLight = { light: { strength: 'faint' } }
 const settled: Record<string, { desktop: Look, phone: Look }> = {
   hanji: {
     desktop: { scroll: 'page', strength: 'normal', calm: false },
-    phone: { scroll: 'page', strength: 'normal', calm: false },
+    phone: { scroll: 'page', strength: 'normal', calm: false, ...faintInLight },
   },
   changsal: {
     desktop: { scroll: 'page', strength: 'normal', calm: false },
@@ -49,7 +49,7 @@ const settled: Record<string, { desktop: Look, phone: Look }> = {
   },
   life: {
     desktop: { scroll: 'slow', strength: 'normal', calm: true, lit: true },
-    phone: { scroll: 'slow', strength: 'normal', calm: true, lit: true },
+    phone: { scroll: 'slow', strength: 'normal', calm: true, lit: true, ...faintInLight },
   },
   river: {
     desktop: { scroll: 'slow', strength: 'normal', calm: true },
