@@ -2,7 +2,10 @@
 // PROTOTYPE: try background textures on the real pages. Only rendered on
 // preview builds and in dev (see layouts/default.vue). Delete once one is
 // picked. `?bg=changsal` opens a page with that texture.
+// Likes and dislikes are kept per device; `?lab=<list>` adds another device's.
 import { textures, type Rgb, type Texture } from '~/utils/backgroundTextures'
+import { comboKey, decodeVotes, describeCombo, groupVotes, mergeVotes, scrolls, strengths, textureName, votesAsText, type Combo, type Switch, type Vote } from '~/utils/backgroundVotes'
+import { THEME_STORAGE_KEY } from '~/utils/theme'
 
 const route = useRoute()
 const colorMode = useColorMode()
@@ -15,7 +18,6 @@ const calm = useLocalStorage('nook-lab-calm', false)
 const motion = useLocalStorage('nook-lab-motion', true)
 const open = useLocalStorage('nook-lab-open', window.innerWidth >= 640)
 const scroll = useLocalStorage('nook-lab-scroll', 'pinned')
-const scrolls = [{ label: 'pinned', value: 'pinned', rate: 0 }, { label: 'slow', value: 'slow', rate: 0.35 }, { label: 'with page', value: 'page', rate: 1 }]
 
 // A phone shows little around the text, and has no cursor.
 const narrow = useMediaQuery('(max-width: 639px)')
@@ -23,19 +25,42 @@ const touch = useMediaQuery('(pointer: coarse)')
 const bolder = useLocalStorage('nook-lab-bolder', true)
 const wander = useLocalStorage('nook-lab-wander', true)
 const glass = useLocalStorage('nook-lab-glass', window.innerWidth < 640)
+const wide = useMediaQuery('(min-width: 1024px)')
 
-// "Surprise me" draws one per visit, the way esm.dev does.
-const pick = () => textures[Math.floor(Math.random() * textures.length)]!.id
+const votes = useLocalStorage<Vote[]>('nook-lab-votes', [])
+// By the screen, not the window: turning a phone doesn't make it a tablet.
+const device = !touch.value ? 'desktop' : Math.min(screen.width, screen.height) < 640 ? 'phone' : 'tablet'
+
+// What this device thinks of a texture, whatever the settings.
+const verdicts = computed(() => {
+  const found: Record<string, 'liked' | 'disliked'> = {}
+  for (const v of votes.value) {
+    if (v.device !== device) continue
+    if (v.liked) found[v.texture] = 'liked'
+    else found[v.texture] ??= 'disliked'
+  }
+  return found
+})
+
+// Any of them but the one given, unless it is the only one.
+function draw<T>(from: T[], not?: T) {
+  const others = from.filter(one => one !== not)
+  return (others.length ? others : from)[Math.floor(Math.random() * (others.length || from.length))]
+}
+
+// "Surprise me" draws one per visit, the way esm.dev does, leaving out what was
+// only ever disliked here.
+function pick(not?: Texture) {
+  const left = textures.filter(t => verdicts.value[t.id] !== 'disliked')
+  return draw(left.length ? left : textures, not)!.id
+}
 const drawn = ref(pick())
-const current = computed(() => textures.find(t => t.id === (choice.value === 'random' ? drawn.value : choice.value)))
+const current = computed(() => textures.find(t => t.id === (choice.value === 'random' || choice.value === 'liked' ? drawn.value : choice.value)))
 
 function surprise() {
-  let next = pick()
-  while (next === current.value?.id) next = pick()
-  drawn.value = next
+  drawn.value = pick(current.value)
   choice.value = 'random'
 }
-const strengths = [{ label: 'faint', value: 0.6 }, { label: 'normal', value: 1 }, { label: 'strong', value: 1.8 }]
 
 const canvas = ref<HTMLCanvasElement>()
 let running: ReturnType<Texture['create']> | undefined
@@ -225,9 +250,104 @@ useRafFn(() => {
   }
 })
 
+// The background as it shows right now: settings that do nothing on this
+// device, or to this texture, are left out.
+const combo = computed<Combo | undefined>(() => {
+  if (!current.value) return
+  const on: Record<Switch, boolean> = {
+    motion: motion.value && reducedMotion.value !== 'reduce',
+    glass: glass.value,
+    bolder: narrow.value && bolder.value,
+    wander: touch.value && wander.value,
+    calm: wide.value && calm.value,
+  }
+  return {
+    device,
+    texture: current.value.id,
+    strength: strengths.find(s => s.value === strength.value)?.label ?? 'normal',
+    scroll: mode.value,
+    theme: appConfig.theme.preset,
+    mode: colorMode.value,
+    on: (Object.keys(on) as Switch[]).filter(s => on[s]),
+  }
+})
+const comboId = computed(() => combo.value && comboKey(combo.value))
+const verdict = computed(() => votes.value.find(v => comboKey(v) === comboId.value)?.liked)
+
+// The same button again takes the vote back.
+function vote(liked: boolean) {
+  if (!combo.value) return
+  const before = verdict.value
+  const others = votes.value.filter(v => comboKey(v) !== comboId.value)
+  votes.value = before === liked ? others : [{ ...combo.value, liked }, ...others]
+}
+const forget = (gone: Vote) => {
+  votes.value = votes.value.filter(v => v !== gone)
+}
+
+// Everything but the theme, which belongs to the visitor.
+function wear(c: Combo) {
+  drawn.value = c.texture
+  strength.value = strengths.find(s => s.label === c.strength)!.value
+  // One that is always pinned says nothing about the others.
+  if (!textures.find(t => t.id === c.texture)?.screen) scroll.value = c.scroll
+  motion.value = c.on.includes('motion')
+  glass.value = c.on.includes('glass')
+  if (narrow.value) bolder.value = c.on.includes('bolder')
+  if (touch.value) wander.value = c.on.includes('wander')
+  if (wide.value) calm.value = c.on.includes('calm')
+}
+
+// From the list: exactly what was judged, theme included.
+function show(v: Vote) {
+  wear(v)
+  choice.value = v.texture
+  colorMode.preference = v.mode
+  const preset = appConfig.theme.presets.find(p => p.name === v.theme)
+  if (!preset) return
+  appConfig.theme.preset = preset.name
+  appConfig.theme.blackAsPrimary = preset.primary === 'black'
+  appConfig.ui.colors.primary = preset.primary === 'black' ? 'zinc' : preset.primary
+  appConfig.ui.colors.neutral = preset.neutral
+  localStorage.setItem(THEME_STORAGE_KEY, preset.name)
+}
+
+// What the site could end up doing: one of the validated ones per visit. Only
+// those liked on this kind of device, in the current light or dark mode.
+const pool = computed(() => votes.value.filter(v => v.liked && v.device === device && v.mode === colorMode.value))
+function shuffle() {
+  const next = draw(pool.value, pool.value.find(v => comboKey(v) === comboId.value))
+  if (!next) return surprise()
+  wear(next)
+  choice.value = 'liked'
+}
+
+const groups = computed(() => groupVotes(votes.value))
+const { copy, copied } = useClipboard({ legacy: true })
+const canShare = 'share' in navigator
+const asText = () => votesAsText(votes.value, location.origin)
+// Closing the share sheet rejects, and that is fine.
+const share = () => navigator.share({ text: asText() }).catch(() => {})
+
+const imported = ref('')
+function importVotes(list: string) {
+  const added = decodeVotes(list)
+  votes.value = mergeVotes(votes.value, added)
+  imported.value = added.length
+    ? `${added.length} added from ${[...new Set(added.map(v => v.device))].join(' and ')}.`
+    : 'That link holds no list this page can read.'
+  open.value = true
+}
+
 onMounted(() => {
-  const asked = route.query.bg
-  if (typeof asked === 'string') choice.value = asked
+  const { bg, lab, ...query } = route.query
+  if (typeof lab === 'string') {
+    importVotes(lab)
+    // Or a reload would bring back votes removed since.
+    navigateTo({ query: bg ? { ...query, bg } : query }, { replace: true })
+  }
+  if (typeof bg === 'string') choice.value = bg
+  else if (choice.value === 'liked') shuffle()
   restart()
 })
 watch(mode, () => canvas.value && fit(canvas.value))
@@ -273,26 +393,74 @@ useEventListener('click', (e: MouseEvent) => {
       ref="canvas"
       aria-hidden="true"
       class="pointer-events-none fixed top-0 left-0 -z-10 h-lvh w-full print:hidden"
-      :class="calm ? 'mask-[linear-gradient(to_right,black,black_calc(50%-30rem),rgb(0_0_0/0.25)_calc(50%-22rem),rgb(0_0_0/0.25)_calc(50%+22rem),black_calc(50%+30rem),black)]' : ''"
+      :class="calm && wide ? 'mask-[linear-gradient(to_right,black,black_calc(50%-30rem),rgb(0_0_0/0.25)_calc(50%-22rem),rgb(0_0_0/0.25)_calc(50%+22rem),black_calc(50%+30rem),black)]' : ''"
     />
 
     <aside
       class="fixed right-2 bottom-2 z-50 max-w-[calc(100vw-1rem)] bg-default font-mono text-xs ring ring-accented shadow-lg print:hidden"
-      :class="open ? 'w-80' : ''"
+      :class="open ? 'w-88' : ''"
       aria-label="Background playground"
     >
-      <button
-        type="button"
-        class="flex w-full cursor-pointer items-center justify-between gap-3 px-2 py-1.5 text-highlighted"
-        :aria-expanded="open"
-        @click="open = !open"
-      >
-        <span>texture: {{ current?.name ?? 'none' }}{{ choice === 'random' ? ' (random)' : '' }}</span>
-        <UIcon
-          :name="open ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
-          class="size-4"
-        />
-      </button>
+      <!-- Judging works with the panel closed, so it doesn't hide what is judged. -->
+      <div class="flex items-stretch divide-x divide-default">
+        <button
+          type="button"
+          class="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 px-2 text-left text-highlighted"
+          :aria-expanded="open"
+          @click="open = !open"
+        >
+          <span class="truncate">{{ current?.name ?? 'no texture' }}<span
+            v-if="choice === 'random' || choice === 'liked'"
+            class="text-muted"
+          > ({{ choice === 'liked' ? 'my likes' : 'random' }})</span></span>
+          <UIcon
+            :name="open ? 'i-lucide-chevron-down' : 'i-lucide-chevron-up'"
+            class="size-4 shrink-0"
+          />
+        </button>
+        <button
+          type="button"
+          class="grid size-10 shrink-0 cursor-pointer place-items-center disabled:cursor-default disabled:opacity-40"
+          :class="verdict === false ? 'bg-inverted text-inverted' : 'hover:bg-elevated'"
+          :disabled="!combo"
+          :aria-pressed="verdict === false"
+          aria-label="Dislike this combination"
+          title="Dislike this combination"
+          @click="vote(false)"
+        >
+          <UIcon
+            name="i-lucide-thumbs-down"
+            class="size-4"
+          />
+        </button>
+        <button
+          type="button"
+          class="grid size-10 shrink-0 cursor-pointer place-items-center disabled:cursor-default disabled:opacity-40"
+          :class="verdict ? 'bg-primary text-inverted' : 'hover:bg-elevated'"
+          :disabled="!combo"
+          :aria-pressed="verdict === true"
+          aria-label="Like this combination"
+          title="Like this combination"
+          @click="vote(true)"
+        >
+          <UIcon
+            name="i-lucide-thumbs-up"
+            class="size-4"
+          />
+        </button>
+        <button
+          type="button"
+          class="grid size-10 shrink-0 cursor-pointer place-items-center hover:bg-elevated"
+          :aria-label="choice === 'liked' ? 'Another of my likes' : 'Another texture'"
+          :title="choice === 'liked' ? 'Another of my likes' : 'Another texture'"
+          @click="choice === 'liked' ? shuffle() : surprise()"
+        >
+          <UIcon
+            :name="choice === 'liked' ? 'i-lucide-shuffle' : 'i-lucide-dices'"
+            class="size-4"
+          />
+        </button>
+      </div>
       <div
         v-if="open"
         class="max-h-[calc(100dvh-3rem)] space-y-2 overflow-y-auto border-t border-default p-2"
@@ -302,12 +470,18 @@ useEventListener('click', (e: MouseEvent) => {
             v-for="t in [{ id: 'none', name: 'none (today)' }, ...textures]"
             :key="t.id"
             type="button"
-            class="cursor-pointer px-1.5 py-1 text-left ring-1"
+            class="flex cursor-pointer items-center justify-between gap-1 px-1.5 py-1 text-left ring-1"
             :class="choice === t.id ? 'bg-primary text-inverted ring-primary' : 'ring-default hover:ring-primary/60'"
             :aria-pressed="choice === t.id"
             @click="choice = t.id"
           >
-            {{ t.name }}
+            <span :class="verdicts[t.id] === 'disliked' && choice !== t.id ? 'text-dimmed line-through' : ''">{{ t.name }}</span>
+            <UIcon
+              v-if="verdicts[t.id] === 'liked'"
+              name="i-lucide-thumbs-up"
+              class="size-3 shrink-0"
+              aria-label="liked"
+            />
           </button>
           <button
             type="button"
@@ -401,7 +575,10 @@ useEventListener('click', (e: MouseEvent) => {
             >
             motion
           </label>
-          <label class="hidden cursor-pointer items-center gap-1.5 lg:flex">
+          <label
+            v-if="wide"
+            class="flex cursor-pointer items-center gap-1.5"
+          >
             <input
               v-model="calm"
               type="checkbox"
@@ -413,6 +590,110 @@ useEventListener('click', (e: MouseEvent) => {
         <div class="flex items-center gap-2 text-muted">
           theme <ThemePicker />
         </div>
+        <section
+          class="space-y-2 border-t border-default pt-2"
+          aria-label="My list"
+        >
+          <p
+            v-if="imported"
+            role="status"
+            class="text-primary"
+          >
+            {{ imported }}
+          </p>
+          <p
+            v-if="!votes.length"
+            class="text-muted"
+          >
+            Thumbs up or down saves the texture with its settings and theme.
+          </p>
+          <template v-else>
+            <button
+              type="button"
+              class="flex w-full cursor-pointer items-center justify-center gap-1.5 py-1.5 ring-1 disabled:cursor-default disabled:opacity-50"
+              :class="choice === 'liked' ? 'bg-elevated text-highlighted ring-primary' : 'ring-default hover:ring-primary/60'"
+              :disabled="!pool.length"
+              title="One of them on each visit"
+              @click="shuffle"
+            >
+              <UIcon
+                name="i-lucide-shuffle"
+                class="size-4"
+              />
+              {{ pool.length ? `shuffle my likes (${pool.length} on ${device}, ${colorMode.value})` : `nothing liked on ${device} in ${colorMode.value} yet` }}
+            </button>
+            <div class="flex gap-1">
+              <button
+                type="button"
+                class="flex flex-1 cursor-pointer items-center justify-center gap-1.5 py-1.5 ring-1 ring-default hover:ring-primary/60"
+                @click="copy(asText())"
+              >
+                <UIcon
+                  :name="copied ? 'i-lucide-check' : 'i-lucide-copy'"
+                  class="size-4"
+                />
+                {{ copied ? 'copied' : 'copy list' }}
+              </button>
+              <button
+                v-if="canShare"
+                type="button"
+                class="flex flex-1 cursor-pointer items-center justify-center gap-1.5 py-1.5 ring-1 ring-default hover:ring-primary/60"
+                @click="share"
+              >
+                <UIcon
+                  name="i-lucide-share"
+                  class="size-4"
+                />
+                share list
+              </button>
+            </div>
+            <div
+              v-for="group in groups"
+              :key="group.device"
+            >
+              <h2 class="font-mono text-muted">
+                {{ group.device }}
+              </h2>
+              <ul class="divide-y divide-default">
+                <li
+                  v-for="v in group.votes"
+                  :key="comboKey(v)"
+                  class="flex items-center"
+                  :class="comboKey(v) === comboId ? 'bg-elevated' : ''"
+                >
+                  <button
+                    type="button"
+                    class="flex min-w-0 flex-1 cursor-pointer items-start gap-2 px-1 py-1.5 text-left"
+                    title="Show it again"
+                    @click="show(v)"
+                  >
+                    <UIcon
+                      :name="v.liked ? 'i-lucide-thumbs-up' : 'i-lucide-thumbs-down'"
+                      class="mt-0.5 size-3.5 shrink-0"
+                      :class="v.liked ? 'text-primary' : 'text-dimmed'"
+                      :aria-label="v.liked ? 'liked' : 'disliked'"
+                    />
+                    <span>
+                      <span class="block text-highlighted">{{ textureName(v.texture) }}</span>
+                      <span class="block text-muted">{{ describeCombo(v) }}</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    class="grid size-9 shrink-0 cursor-pointer place-items-center text-muted hover:text-highlighted"
+                    :aria-label="`Remove ${textureName(v.texture)} from the list`"
+                    @click="forget(v)"
+                  >
+                    <UIcon
+                      name="i-lucide-x"
+                      class="size-4"
+                    />
+                  </button>
+                </li>
+              </ul>
+            </div>
+          </template>
+        </section>
       </div>
     </aside>
   </div>
