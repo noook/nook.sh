@@ -36,6 +36,7 @@ export const useBackground = createGlobalState(() => {
     strength.value = strengths.find(s => s.label === look.strength)!.value
     if (!textures.find(t => t.id === id)?.screen) scroll.value = look.scroll
     calm.value = look.calm
+    light.value = !!look.lit
   }
 
   /** how far down the drawing the pointer is, per pixel scrolled */

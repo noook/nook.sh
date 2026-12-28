@@ -224,23 +224,19 @@ const changsal: Texture = {
 const corners: Texture = {
   id: 'corners',
   name: 'ㄱ field',
-  note: 'The corner from the logo, scattered far apart. They turn towards the cursor.',
+  note: 'The corner from the logo, repeated. They turn towards the cursor.',
   light: 'some',
   create: () => ({
     draw(s) {
-      // Every other row is shifted by half a gap: far apart, and no columns to
-      // read down the page.
-      const gap = 160
-      const row = 80
-      const size = 5
-      const left = centred(s.w + gap / 2, gap)
+      const gap = 64
+      const size = 4
       s.ctx.lineWidth = 1.25
       s.ctx.lineCap = 'square'
       const rest = new Path2D()
-      for (let j = Math.max(0, Math.floor(s.top / row) - 1); j * row < s.bottom + row; j++) {
-        const y = row * (j + 0.5)
-        for (let x = left - (j % 2 ? 0 : gap / 2); x < s.w + size; x += gap) {
-          const n = near(s, x, y, 320)
+      for (let row = Math.max(0, Math.floor(s.top / gap) - 1); row * gap < s.bottom + gap; row++) {
+        const y = gap * (row + 0.5)
+        for (let x = centred(s.w, gap); x < s.w; x += gap) {
+          const n = near(s, x, y, 260)
           if (!n || !s.pointer) {
             rest.moveTo(x - size, y - size)
             rest.lineTo(x + size, y - size)
@@ -249,14 +245,15 @@ const corners: Texture = {
           }
           // Eased, so the field bends instead of snapping at its edge.
           const k = n * n * (3 - 2 * n)
-          const arm = size + k * 2
+          const arm = size + k * 1.5
           const to = Math.atan2(s.pointer.y - y, s.pointer.x - x) + Math.PI / 4
           s.ctx.save()
           s.ctx.translate(x, y)
           // The short way round.
           s.ctx.rotate(Math.atan2(Math.sin(to), Math.cos(to)) * k)
-          const glow = s.lit ? k : 0
-          s.ctx.strokeStyle = rgba(blend(s.ink, s.accent, glow * 3), (0.16 + glow * 0.45) * s.strength)
+          // They take the accent, all as much, rather than glow around the cursor.
+          const tint = s.lit ? Math.min(1, k * 4) : 0
+          s.ctx.strokeStyle = rgba(blend(s.ink, s.accent, tint), (0.15 + tint * 0.3) * s.strength)
           s.ctx.beginPath()
           s.ctx.moveTo(-arm, -arm)
           s.ctx.lineTo(arm, -arm)
@@ -265,7 +262,7 @@ const corners: Texture = {
           s.ctx.restore()
         }
       }
-      s.ctx.strokeStyle = rgba(s.ink, 0.16 * s.strength)
+      s.ctx.strokeStyle = rgba(s.ink, 0.15 * s.strength)
       s.ctx.stroke(rest)
     },
   }),
@@ -809,7 +806,7 @@ const life: Texture = {
         const cols = Math.max(1, Math.floor(s.w / gap))
         const rows = Math.ceil(s.h / gap)
         if (s.t >= next) {
-          next = s.t + 0.4
+          next = s.t + 0.47
           const count = new Map<string, number>()
           for (const key of cells) {
             const [x, y] = key.split(',').map(Number) as [number, number]

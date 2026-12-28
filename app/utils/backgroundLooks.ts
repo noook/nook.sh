@@ -9,7 +9,13 @@ export const scrolls = [{ label: 'pinned', value: 'pinned', rate: 0 }, { label: 
 /** What Neil settled on, 28 December. `light` only where it differs from dark,
  * and `null` where the texture is not wanted in light. Where two strengths or
  * two scrolls were fine on the phone, the one the desktop has. */
-export interface Settled { scroll: string, strength: string, calm: boolean }
+export interface Settled {
+  scroll: string
+  strength: string
+  calm: boolean
+  /** brightens around the cursor */
+  lit?: boolean
+}
 type Look = Settled & { light?: Partial<Settled> | null }
 const faintInLight = { light: { strength: 'faint' } }
 const settled: Record<string, { desktop: Look, phone: Look }> = {
@@ -22,8 +28,8 @@ const settled: Record<string, { desktop: Look, phone: Look }> = {
     phone: { scroll: 'page', strength: 'normal', calm: false, light: null },
   },
   corners: {
-    desktop: { scroll: 'page', strength: 'normal', calm: true },
-    phone: { scroll: 'page', strength: 'faint', calm: false, light: null },
+    desktop: { scroll: 'page', strength: 'normal', calm: true, lit: true },
+    phone: { scroll: 'page', strength: 'normal', calm: false, lit: true, light: null },
   },
   truchet: {
     desktop: { scroll: 'pinned', strength: 'normal', calm: true, light: { strength: 'strong' } },
@@ -42,8 +48,8 @@ const settled: Record<string, { desktop: Look, phone: Look }> = {
     phone: { scroll: 'slow', strength: 'normal', calm: false, ...faintInLight },
   },
   life: {
-    desktop: { scroll: 'slow', strength: 'normal', calm: true },
-    phone: { scroll: 'slow', strength: 'faint', calm: false },
+    desktop: { scroll: 'slow', strength: 'normal', calm: true, lit: true },
+    phone: { scroll: 'slow', strength: 'normal', calm: false, lit: true },
   },
   river: {
     desktop: { scroll: 'slow', strength: 'normal', calm: true },
