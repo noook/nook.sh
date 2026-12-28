@@ -1,12 +1,9 @@
-// PROTOTYPE: the likes and dislikes given in the background playground, the
-// questions that lead through them, and the text they travel in from one device
-// to another. Thrown away with it.
+// For the background devtools: the likes and dislikes given there, the questions
+// that lead through them, and the text they travel in from one device to another.
+import { scrolls, type Device } from './backgroundLooks'
 import { textures } from './backgroundTextures'
 
-export const strengths = [{ label: 'faint', value: 0.6 }, { label: 'normal', value: 1 }, { label: 'strong', value: 1.8 }]
-export const scrolls = [{ label: 'pinned', value: 'pinned', rate: 0 }, { label: 'slow', value: 'slow', rate: 0.35 }, { label: 'with page', value: 'page', rate: 1 }]
-export const devices = ['phone', 'tablet', 'desktop'] as const
-export type Device = typeof devices[number]
+const devices: Device[] = ['phone', 'tablet', 'desktop']
 
 /** the on/off settings */
 export const switches = {
@@ -20,61 +17,6 @@ export const switches = {
 }
 export type Switch = keyof typeof switches
 const switchIds = Object.keys(switches) as Switch[]
-
-/** What Neil settled on, 28 December. `light` only where it differs from dark,
- * and `null` where the texture is not wanted in light. Where two strengths or
- * two scrolls were fine on the phone, the one the desktop has. */
-interface Settled { scroll: string, strength: string, calm: boolean }
-type Look = Settled & { light?: Partial<Settled> | null }
-const faintInLight = { light: { strength: 'faint' } }
-const settled: Record<string, { desktop: Look, phone: Look }> = {
-  hanji: {
-    desktop: { scroll: 'page', strength: 'normal', calm: false },
-    phone: { scroll: 'page', strength: 'normal', calm: false },
-  },
-  changsal: {
-    desktop: { scroll: 'page', strength: 'normal', calm: false },
-    phone: { scroll: 'page', strength: 'normal', calm: false, light: null },
-  },
-  corners: {
-    desktop: { scroll: 'page', strength: 'normal', calm: true },
-    phone: { scroll: 'page', strength: 'faint', calm: false, light: null },
-  },
-  truchet: {
-    desktop: { scroll: 'pinned', strength: 'normal', calm: true, light: { strength: 'strong' } },
-    phone: { scroll: 'pinned', strength: 'normal', calm: false, ...faintInLight },
-  },
-  maze: {
-    desktop: { scroll: 'page', strength: 'faint', calm: false, light: { strength: 'normal', calm: true } },
-    phone: { scroll: 'page', strength: 'faint', calm: false },
-  },
-  sansu: {
-    desktop: { scroll: 'pinned', strength: 'normal', calm: true },
-    phone: { scroll: 'pinned', strength: 'normal', calm: false, ...faintInLight },
-  },
-  baduk: {
-    desktop: { scroll: 'slow', strength: 'normal', calm: true, light: { strength: 'strong' } },
-    phone: { scroll: 'slow', strength: 'normal', calm: false, ...faintInLight },
-  },
-  life: {
-    desktop: { scroll: 'slow', strength: 'normal', calm: true },
-    phone: { scroll: 'slow', strength: 'faint', calm: false },
-  },
-  river: {
-    desktop: { scroll: 'slow', strength: 'normal', calm: true },
-    phone: { scroll: 'slow', strength: 'normal', calm: false, ...faintInLight },
-  },
-  maehwa: {
-    desktop: { scroll: 'slow', strength: 'normal', calm: true, light: { strength: 'strong' } },
-    phone: { scroll: 'slow', strength: 'normal', calm: false, ...faintInLight },
-  },
-}
-/** Nothing where it is not wanted. A tablet goes by the desktop. */
-export function settledFor(device: Device, texture: string, mode: string): Settled | undefined {
-  const { light, ...dark } = settled[texture]![device === 'phone' ? 'phone' : 'desktop']
-  if (mode !== 'light') return dark
-  return light === null ? undefined : { ...dark, ...light }
-}
 
 /** what a guided vote answers; a no to `texture` rules it out altogether */
 const questions = ['scroll', 'strength', 'calm', 'texture'] as const

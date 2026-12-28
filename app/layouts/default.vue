@@ -56,16 +56,17 @@
       </template>
     </UFooter>
 
-    <!-- PROTOTYPE: background textures, never on the production build. -->
-    <ClientOnly v-if="showLab">
-      <LazyPrototypeBackgroundLab />
+    <!-- The devtools change the background: only on preview builds and in dev. -->
+    <ClientOnly>
+      <LazySiteBackground :driven="showDevtools" />
+      <LazyBackgroundDevtools v-if="showDevtools" />
     </ClientOnly>
   </div>
 </template>
 
 <script setup lang="ts">
 const route = useRoute()
-const showLab = useRuntimeConfig().public.showDrafts || import.meta.dev
+const showDevtools = useRuntimeConfig().public.showDrafts || import.meta.dev
 
 const headerLinks = [
   { label: 'Projects', to: '/projects' },
