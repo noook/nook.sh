@@ -1,4 +1,4 @@
-updated: '2026-11-15'
+updated: '2026-12-28'
 intro: Everything I type on, plug in and run. The Mac is for work, the Windows box is for games, and keyboards are the part I can't stop tinkering with. Switches and keycaps move from one board to another,
   so the bottom of the page keeps a log of what changed and when.
 desk:
@@ -111,7 +111,10 @@ software:
       font-family = "Monaspace Neon"
       font-size = 14
       font-feature = calt
-      macos-option-as-alt = left
+      # French layout: Option types @ # ~ | \ { } [ ], so it can't be Alt
+      macos-option-as-alt = false
+      # Servers and sudo don't know xterm-ghostty: clear and nano break
+      term = xterm-256color
       macos-titlebar-style = tabs
 
       window-padding-x = 8
