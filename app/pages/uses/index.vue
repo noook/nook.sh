@@ -307,7 +307,7 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
         <article
           v-for="s in drawer"
           :key="s.slug"
-          class="flex flex-col overflow-hidden rounded-lg bg-default ring ring-default"
+          class="flex flex-col overflow-hidden rounded-lg bg-sheet ring ring-default"
         >
           <div class="relative flex aspect-square flex-col items-center justify-center gap-1.5 border-b border-default bg-elevated/50 text-muted">
             <template v-if="s.photo">
@@ -468,7 +468,7 @@ defineOgImage('Default', { title: 'Uses — Neil Richter' })
         index="04"
         title="Computers"
       />
-      <article class="flex flex-wrap overflow-hidden rounded-lg bg-default ring ring-default">
+      <article class="flex flex-wrap overflow-hidden rounded-lg bg-sheet ring ring-default">
         <div class="relative min-h-95 flex-[1_1_260px]">
           <NuxtImg
             :src="setup.pc.photo.src"

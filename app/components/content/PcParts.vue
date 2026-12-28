@@ -7,7 +7,7 @@ const { data: setup } = await useAsyncData('uses-setup-parts', () => queryCollec
 <template>
   <dl
     v-if="setup"
-    class="not-prose my-8 rounded-lg bg-default px-4 py-1 text-base ring ring-default sm:px-5"
+    class="not-prose my-8 rounded-lg bg-sheet px-4 py-1 text-base ring ring-default sm:px-5"
   >
     <div
       v-for="p in setup.pc.parts"

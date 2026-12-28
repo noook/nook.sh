@@ -57,6 +57,29 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+/* Light mode sits on hanji, Korean mulberry paper, rather than on pure white,
+   which is hard on the eyes. Several sheets of it: the page, cards a little lighter
+   (`bg-sheet`), covers a little darker (`--ui-bg-muted`), and what lies on a card
+   darker still. The greys go one step down to stay as readable as they were on white.
+   Also in useSiteHead.ts, for the browser's own bars, and in covers-src. */
+html:not(.dark) {
+  --sheet: #fcfbf8;
+  --ui-bg: #f6f4ef;
+  --ui-bg-muted: #f2eee6;
+  --ui-bg-elevated: #eee9df;
+  --ui-bg-accented: #e3dccf;
+  --ui-border: #dcd6ca;
+  --ui-border-muted: #dcd6ca;
+  --ui-border-accented: #c5bdae;
+  --ui-text-dimmed: var(--ui-color-neutral-500);
+  --ui-text-muted: var(--ui-color-neutral-600);
+}
+
+/* Ink stays black. */
+html:not(.dark, [data-theme='ink']) {
+  --ui-primary: var(--ui-color-primary-600);
+}
+
 /* In the base layer, so that a heading set in mono (`font-mono`) keeps it. */
 @layer base {
   h1, h2, h3 {
@@ -67,7 +90,17 @@
      framed gets a solid background, which stops at an edge one can see: a border,
      a box, the walls of the house. Without one, the texture looks cut out. */
   article table {
-    background-color: var(--ui-bg);
+    @apply bg-sheet;
+  }
+}
+
+/* For what is framed: `bg-default`, and in light a sheet lighter than the page.
+   It changes `--ui-bg` itself, so that `bg-default` inside is the same sheet. */
+@utility bg-sheet {
+  background-color: var(--ui-bg);
+
+  html:not(.dark) & {
+    --ui-bg: var(--sheet);
   }
 }
 

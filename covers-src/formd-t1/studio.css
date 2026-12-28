@@ -5,9 +5,9 @@
 */
 :root {
   --accent: #b4b8ff;              /* the LED strip, pale indigo */
-  --sweep-hi: #fdfdfc;
-  --sweep-mid: #eceae6;
-  --sweep-lo: #d8d5cf;
+  --sweep-hi: #faf6ee;
+  --sweep-mid: #e8e1d5;
+  --sweep-lo: #d3cabb;
   --floor: rgba(70, 60, 50, 0.07);
   --glow: rgba(150, 156, 255, 0.28);
   --shadow: rgba(30, 25, 20, 0.38);

@@ -8,7 +8,7 @@ const state = computed(() => (fixed.value ? props.after : props.before))
 </script>
 
 <template>
-  <figure class="not-prose my-8 bg-default ring ring-default p-4 sm:p-5">
+  <figure class="not-prose my-8 bg-sheet ring ring-default p-4 sm:p-5">
     <div class="grid grid-cols-[1fr_auto_1fr] items-end gap-2 sm:gap-4">
       <template
         v-for="(home, i) in [{ name: 'My place', address: state.mine }, { name: 'Family’s place', address: state.theirs }]"

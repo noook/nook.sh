@@ -5,7 +5,7 @@ const props = defineProps<{ name: string, price?: string, rows: Row[], caption?:
 </script>
 
 <template>
-  <figure class="not-prose my-8 bg-default ring ring-default p-4 sm:p-5">
+  <figure class="not-prose my-8 bg-sheet ring ring-default p-4 sm:p-5">
     <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
       <p class="text-sm font-semibold text-highlighted">
         {{ props.name }}

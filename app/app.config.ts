@@ -25,6 +25,9 @@ export default defineAppConfig({
       primary: fallback.primary === 'black' ? 'zinc' : fallback.primary,
       neutral: fallback.neutral,
     },
+    card: {
+      variants: { variant: { outline: { root: 'bg-sheet' } } },
+    },
     prose: {
       // Prose links draw their hover underline as a border-bottom, and the
       // default `rounded-xs` curls its ends. Square ends, like the logo.

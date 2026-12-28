@@ -8,7 +8,7 @@ const picked = ref(0)
 </script>
 
 <template>
-  <figure class="not-prose my-8 bg-default ring ring-default">
+  <figure class="not-prose my-8 bg-sheet ring ring-default">
     <div class="relative mx-2 py-4 sm:mx-4 sm:py-5">
       <span
         aria-hidden="true"

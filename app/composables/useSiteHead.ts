@@ -5,7 +5,11 @@ export function useSiteHead() {
   const colorMode = useColorMode()
   const appConfig = useAppConfig()
 
-  const color = computed(() => colorMode.value === 'dark' ? colors[appConfig.ui.colors.neutral as 'slate' | 'gray' | 'zinc' | 'neutral' | 'stone'][900] : 'white')
+  const color = computed(() => {
+    if (colorMode.value === 'dark') return colors[appConfig.ui.colors.neutral as 'slate' | 'gray' | 'zinc' | 'neutral' | 'stone'][900]
+    // The light `--ui-bg` in main.css.
+    return '#f6f4ef'
+  })
   const radius = computed(() => `:root { --ui-radius: ${appConfig.theme.radius}rem; }`)
   const blackAsPrimary = computed(() => appConfig.theme.blackAsPrimary ? `:root { --ui-primary: black; } .dark { --ui-primary: white; }` : ':root {}')
 

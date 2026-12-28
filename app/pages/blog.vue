@@ -106,7 +106,7 @@ function titleTransitionName(path: string) {
             </div>
             <div
               v-else
-              class="aspect-video flex items-center justify-center bg-elevated"
+              class="aspect-video flex items-center justify-center bg-muted dark:bg-elevated"
             >
               <UIcon
                 name="lucide:file-text"

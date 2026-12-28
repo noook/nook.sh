@@ -21,7 +21,7 @@ const shade = (color: string, step: number) => `var(--color-${color === 'neutral
 function swatch(preset: ThemePreset) {
   const black = preset.primary === 'black'
   return {
-    '--light': black ? 'black' : shade(preset.primary, 500),
+    '--light': black ? 'black' : shade(preset.primary, 600),
     '--dark': black ? 'white' : shade(preset.primary, 400),
     '--side': shade(preset.neutral, 300),
     '--side-dark': shade(preset.neutral, 700),
