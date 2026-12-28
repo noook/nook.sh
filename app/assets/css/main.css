@@ -62,6 +62,18 @@
   h1, h2, h3 {
     font-family: var(--font-heading);
   }
+
+  /* The page has a texture behind it. Text can sit on it, but what is drawn or
+     framed gets a solid background, which stops at an edge one can see: a border,
+     a box, the walls of the house. Without one, the texture looks cut out. */
+  article table {
+    background-color: var(--ui-bg);
+  }
+}
+
+/* `bg-primary/10`, but solid. */
+@utility bg-primary-soft {
+  background-color: color-mix(in oklab, var(--ui-primary) 10%, var(--ui-bg));
 }
 
 /* In ink the accent is the text colour, so a link in a sentence looked like

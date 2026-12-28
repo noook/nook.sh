@@ -6,7 +6,7 @@ const props = defineProps<{ title?: string, steps: Step[], caption?: string }>()
 </script>
 
 <template>
-  <figure class="not-prose my-8 rounded-lg ring ring-default p-4 sm:p-5">
+  <figure class="not-prose my-8 rounded-lg bg-default ring ring-default p-4 sm:p-5">
     <p
       v-if="props.title"
       class="mb-4 font-mono text-xs uppercase tracking-wider text-muted"

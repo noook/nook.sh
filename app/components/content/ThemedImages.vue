@@ -28,7 +28,7 @@ function enlarge(img: Shot) {
       >
         <button
           type="button"
-          class="block w-full cursor-zoom-in overflow-hidden rounded-xl ring ring-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          class="block w-full cursor-zoom-in overflow-hidden rounded-xl bg-default ring ring-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           :aria-label="`Enlarge: ${img.alt}`"
           @click="enlarge(img)"
         >

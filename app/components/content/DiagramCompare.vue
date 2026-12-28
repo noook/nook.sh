@@ -11,7 +11,7 @@ const props = defineProps<{ left: Side, right: Side, caption?: string }>()
         v-for="side in [props.left, props.right]"
         :key="side.title"
         class="rounded-lg p-4"
-        :class="side.accent ? 'bg-primary/10 ring-1 ring-primary/60' : 'bg-elevated ring-1 ring-default'"
+        :class="side.accent ? 'bg-primary-soft ring-1 ring-primary/60' : 'bg-elevated ring-1 ring-default'"
       >
         <p
           class="mb-3 flex items-baseline justify-between font-mono text-xs uppercase tracking-wider"
