@@ -4,7 +4,7 @@
 // picked. `?bg=changsal` opens a page with that texture.
 // Likes and dislikes are kept per device; `?lab=<list>` adds another device's.
 import { textures, type Rgb, type Texture } from '~/utils/backgroundTextures'
-import { comboKey, decodeVotes, describeCombo, groupVotes, mergeVotes, scrolls, strengths, textureName, votesAsText, type Combo, type Switch, type Vote } from '~/utils/backgroundVotes'
+import { comboKey, decodeVotes, describeCombo, finalists, groupVotes, isOut, mergeVotes, nextStep, sameAnswer, scrolls, strengths, textureName, texturesLeft, voteKey, votesAsText, type Combo, type Device, type Question, type Setting, type Switch, type Vote } from '~/utils/backgroundVotes'
 import { THEME_STORAGE_KEY } from '~/utils/theme'
 
 const route = useRoute()
@@ -29,15 +29,17 @@ const wide = useMediaQuery('(min-width: 1024px)')
 
 const votes = useLocalStorage<Vote[]>('nook-lab-votes', [])
 // By the screen, not the window: turning a phone doesn't make it a tablet.
-const device = !touch.value ? 'desktop' : Math.min(screen.width, screen.height) < 640 ? 'phone' : 'tablet'
+const device: Device = !touch.value ? 'desktop' : Math.min(screen.width, screen.height) < 640 ? 'phone' : 'tablet'
 
 // What this device thinks of a texture, whatever the settings.
 const verdicts = computed(() => {
   const found: Record<string, 'liked' | 'disliked'> = {}
-  for (const v of votes.value) {
-    if (v.device !== device) continue
-    if (v.liked) found[v.texture] = 'liked'
-    else found[v.texture] ??= 'disliked'
+  for (const { id } of textures) {
+    const mine = votes.value.filter(v => v.device === device && v.texture === id)
+    const whole = mine.filter(v => !v.about)
+    if (isOut(votes.value, device, id)) found[id] = 'disliked'
+    else if (mine.some(v => v.liked)) found[id] = 'liked'
+    else if (whole.length) found[id] = 'disliked'
   }
   return found
 })
@@ -55,9 +57,16 @@ function pick(not?: Texture) {
   return draw(left.length ? left : textures, not)!.id
 }
 const drawn = ref(pick())
+// Asking about one texture after another, instead of trying them freely.
+const guided = useLocalStorage('nook-lab-guided', true)
+function choose(id: string) {
+  guided.value = false
+  choice.value = id
+}
 const current = computed(() => textures.find(t => t.id === (choice.value === 'random' || choice.value === 'liked' ? drawn.value : choice.value)))
 
 function surprise() {
+  guided.value = false
   drawn.value = pick(current.value)
   choice.value = 'random'
 }
@@ -272,17 +281,69 @@ const combo = computed<Combo | undefined>(() => {
   }
 })
 const comboId = computed(() => combo.value && comboKey(combo.value))
-const verdict = computed(() => votes.value.find(v => comboKey(v) === comboId.value)?.liked)
+const verdict = computed(() => guided.value ? undefined : votes.value.find(v => !v.about && comboKey(v) === comboId.value)?.liked)
 
-// The same button again takes the vote back.
+const setting = computed<Setting>(() => ({ device, mode: colorMode.value, scrolls: options.map(s => s.value), calm: wide.value }))
+/** the texture being asked about */
+const focus = useLocalStorage('nook-lab-focus', '')
+const step = computed(() => guided.value ? nextStep(votes.value, setting.value, focus.value) : undefined)
+const left = computed(() => texturesLeft(votes.value, setting.value))
+const otherMode = computed(() => colorMode.value === 'dark' ? 'light' : 'dark')
+const leftInOther = computed(() => texturesLeft(votes.value, { ...setting.value, mode: otherMode.value }))
+const question = computed(() => {
+  const s = step.value
+  if (!s) return `all judged in ${colorMode.value}`
+  if (s.about === 'calm') return 'calmer behind text?'
+  const option = s.about === 'scroll' ? scrolls.find(o => o.value === s.scroll)!.label : `${s.strength} in ${colorMode.value}`
+  return `${s.about === 'scroll' ? 'scroll: ' : ''}${option}? ${s.at}/${s.of}`
+})
+
+// Shows what the question is about.
+function ask() {
+  const s = step.value
+  if (!s) return
+  focus.value = s.texture
+  choice.value = s.texture
+  strength.value = strengths.find(o => o.label === s.strength)!.value
+  if (!textures.find(t => t.id === s.texture)?.screen) scroll.value = s.scroll
+  if (wide.value) calm.value = s.calm
+}
+watch(() => JSON.stringify(step.value), ask)
+
+// What is on screen gets the vote, even if a setting was changed meanwhile.
+function answer(about: Question, liked: boolean) {
+  if (!combo.value) return
+  const given: Vote = { ...combo.value, about, liked }
+  votes.value = [given, ...votes.value.filter(v => !sameAnswer(v, given))]
+  ask()
+}
+const latest = computed(() => votes.value.find(v => v.about && v.device === device && v.mode === colorMode.value))
+function undo() {
+  if (!latest.value) return
+  focus.value = latest.value.texture
+  forget(latest.value)
+  ask()
+}
+function resume() {
+  focus.value = current.value?.id ?? ''
+  guided.value = true
+  ask()
+}
+
+// Trying things freely, the same button again takes the vote back.
 function vote(liked: boolean) {
+  if (step.value) return answer(step.value.about, liked)
   if (!combo.value) return
   const before = verdict.value
-  const others = votes.value.filter(v => comboKey(v) !== comboId.value)
+  const others = votes.value.filter(v => v.about || comboKey(v) !== comboId.value)
   votes.value = before === liked ? others : [{ ...combo.value, liked }, ...others]
 }
 const forget = (gone: Vote) => {
-  votes.value = votes.value.filter(v => v !== gone)
+  votes.value = votes.value.filter(v => voteKey(v) !== voteKey(gone))
+}
+// To be asked again.
+const forgetAnswers = (from: Device, texture: string) => {
+  votes.value = votes.value.filter(v => !(v.about && v.device === from && v.texture === texture))
 }
 
 // Everything but the theme, which belongs to the visitor.
@@ -299,7 +360,8 @@ function wear(c: Combo) {
 }
 
 // From the list: exactly what was judged, theme included.
-function show(v: Vote) {
+function show(v: Combo) {
+  guided.value = false
   wear(v)
   choice.value = v.texture
   colorMode.preference = v.mode
@@ -314,12 +376,26 @@ function show(v: Vote) {
 
 // What the site could end up doing: one of the validated ones per visit. Only
 // those liked on this kind of device, in the current light or dark mode.
-const pool = computed(() => votes.value.filter(v => v.liked && v.device === device && v.mode === colorMode.value))
+const pool = computed(() => finalists(votes.value, device, colorMode.value))
 function shuffle() {
   const next = draw(pool.value, pool.value.find(v => comboKey(v) === comboId.value))
   if (!next) return surprise()
+  guided.value = false
   wear(next)
   choice.value = 'liked'
+}
+
+// A texture can be strong in light and faint in dark.
+watch(() => colorMode.value, () => {
+  if (choice.value !== 'liked') return
+  const same = pool.value.find(c => c.texture === drawn.value)
+  if (same) wear(same)
+  else shuffle()
+})
+function showAnswers(from: Device, texture: string) {
+  const found = [colorMode.value, otherMode.value].flatMap(m => finalists(votes.value, from, m)).find(c => c.texture === texture)
+  if (found) show(found)
+  else choose(texture)
 }
 
 const groups = computed(() => groupVotes(votes.value))
@@ -350,7 +426,8 @@ onMounted(() => {
   const exists = (id: string) => textures.some(t => t.id === id)
   votes.value = votes.value.filter(v => exists(v.texture))
   if (!['none', 'random', 'liked'].includes(choice.value) && !exists(choice.value)) choice.value = 'random'
-  if (typeof bg === 'string') choice.value = bg
+  if (typeof bg === 'string') choose(bg)
+  else if (guided.value) ask()
   else if (choice.value === 'liked') shuffle()
   restart()
 })
@@ -393,7 +470,7 @@ useEventListener('click', (e: MouseEvent) => {
       ref="canvas"
       aria-hidden="true"
       class="pointer-events-none fixed top-0 left-0 -z-10 h-lvh w-full print:hidden"
-      :class="calm && wide ? 'mask-[linear-gradient(to_right,black,black_calc(50%-30rem),rgb(0_0_0/0.25)_calc(50%-22rem),rgb(0_0_0/0.25)_calc(50%+22rem),black_calc(50%+30rem),black)]' : ''"
+      :class="calm && wide ? 'mask-[linear-gradient(to_right,black,black_calc(50%-34rem),rgb(0_0_0/0.55)_calc(50%-19rem),rgb(0_0_0/0.55)_calc(50%+19rem),black_calc(50%+34rem),black)]' : ''"
     />
 
     <aside
@@ -409,7 +486,18 @@ useEventListener('click', (e: MouseEvent) => {
           :aria-expanded="open"
           @click="open = !open"
         >
-          <span class="truncate">{{ current?.name ?? 'no texture' }}<span
+          <span
+            v-if="guided"
+            class="min-w-0 py-1"
+            aria-live="polite"
+          >
+            <span class="block truncate">{{ current?.name }}</span>
+            <span class="block truncate text-muted">{{ question }}</span>
+          </span>
+          <span
+            v-else
+            class="truncate"
+          >{{ current?.name ?? 'no texture' }}<span
             v-if="choice === 'random' || choice === 'liked'"
             class="text-muted"
           > ({{ choice === 'liked' ? 'my likes' : 'random' }})</span></span>
@@ -420,12 +508,12 @@ useEventListener('click', (e: MouseEvent) => {
         </button>
         <button
           type="button"
-          class="grid size-10 shrink-0 cursor-pointer place-items-center disabled:cursor-default disabled:opacity-40"
+          class="grid min-h-10 w-10 shrink-0 cursor-pointer place-items-center disabled:cursor-default disabled:opacity-40"
           :class="verdict === false ? 'bg-inverted text-inverted' : 'hover:bg-elevated'"
-          :disabled="!combo"
+          :disabled="guided ? !step : !combo"
           :aria-pressed="verdict === false"
-          aria-label="Dislike this combination"
-          title="Dislike this combination"
+          aria-label="Dislike"
+          title="Dislike"
           @click="vote(false)"
         >
           <UIcon
@@ -435,12 +523,12 @@ useEventListener('click', (e: MouseEvent) => {
         </button>
         <button
           type="button"
-          class="grid size-10 shrink-0 cursor-pointer place-items-center disabled:cursor-default disabled:opacity-40"
+          class="grid min-h-10 w-10 shrink-0 cursor-pointer place-items-center disabled:cursor-default disabled:opacity-40"
           :class="verdict ? 'bg-primary text-inverted' : 'hover:bg-elevated'"
-          :disabled="!combo"
+          :disabled="guided ? !step : !combo"
           :aria-pressed="verdict === true"
-          aria-label="Like this combination"
-          title="Like this combination"
+          aria-label="Like"
+          title="Like"
           @click="vote(true)"
         >
           <UIcon
@@ -448,9 +536,38 @@ useEventListener('click', (e: MouseEvent) => {
             class="size-4"
           />
         </button>
+        <template v-if="guided">
+          <button
+            type="button"
+            class="grid min-h-10 w-10 shrink-0 cursor-pointer place-items-center hover:bg-elevated disabled:cursor-default disabled:opacity-40"
+            :disabled="!step"
+            aria-label="Rule this texture out"
+            title="Rule this texture out"
+            @click="answer('texture', false)"
+          >
+            <UIcon
+              name="i-lucide-ban"
+              class="size-4"
+            />
+          </button>
+          <button
+            type="button"
+            class="grid min-h-10 w-10 shrink-0 cursor-pointer place-items-center hover:bg-elevated disabled:cursor-default disabled:opacity-40"
+            :disabled="!latest"
+            aria-label="Take back the last answer"
+            title="Take back the last answer"
+            @click="undo"
+          >
+            <UIcon
+              name="i-lucide-undo-2"
+              class="size-4"
+            />
+          </button>
+        </template>
         <button
+          v-else
           type="button"
-          class="grid size-10 shrink-0 cursor-pointer place-items-center hover:bg-elevated"
+          class="grid min-h-10 w-10 shrink-0 cursor-pointer place-items-center hover:bg-elevated"
           :aria-label="choice === 'liked' ? 'Another of my likes' : 'Another texture'"
           :title="choice === 'liked' ? 'Another of my likes' : 'Another texture'"
           @click="choice === 'liked' ? shuffle() : surprise()"
@@ -465,6 +582,28 @@ useEventListener('click', (e: MouseEvent) => {
         v-if="open"
         class="max-h-[calc(100dvh-3rem)] space-y-2 overflow-y-auto border-t border-default p-2"
       >
+        <button
+          type="button"
+          class="w-full cursor-pointer py-1.5 ring-1"
+          :class="guided ? 'text-muted ring-default hover:ring-primary/60' : 'bg-elevated text-highlighted ring-primary'"
+          @click="guided ? guided = false : resume()"
+        >
+          {{ guided ? 'stop the questions, try freely' : `judge one by one (${left} left in ${colorMode.value})` }}
+        </button>
+        <p
+          v-if="guided"
+          class="text-muted"
+        >
+          <template v-if="step">
+            {{ left }} {{ left === 1 ? 'texture' : 'textures' }} left in {{ colorMode.value }}, {{ leftInOther }} in {{ otherMode }}. {{ step.about === 'calm' ? 'Best judged on a blog post.' : '' }}
+          </template>
+          <template v-else-if="leftInOther">
+            Done in {{ colorMode.value }}. Switch to {{ otherMode }} to judge {{ leftInOther }} more.
+          </template>
+          <template v-else>
+            All done on this device: copy the list below.
+          </template>
+        </p>
         <div class="grid grid-cols-3 gap-1">
           <button
             v-for="t in [{ id: 'none', name: 'none (today)' }, ...textures]"
@@ -473,7 +612,7 @@ useEventListener('click', (e: MouseEvent) => {
             class="flex cursor-pointer items-center justify-between gap-1 px-1.5 py-1 text-left ring-1"
             :class="choice === t.id ? 'bg-primary text-inverted ring-primary' : 'ring-default hover:ring-primary/60'"
             :aria-pressed="choice === t.id"
-            @click="choice = t.id"
+            @click="choose(t.id)"
           >
             <span :class="verdicts[t.id] === 'disliked' && choice !== t.id ? 'text-dimmed line-through' : ''">{{ t.name }}</span>
             <UIcon
@@ -605,7 +744,7 @@ useEventListener('click', (e: MouseEvent) => {
             v-if="!votes.length"
             class="text-muted"
           >
-            Thumbs up or down saves the texture with its settings and theme.
+            Every thumb up or down is saved here.
           </p>
           <template v-else>
             <button
@@ -656,8 +795,42 @@ useEventListener('click', (e: MouseEvent) => {
               </h2>
               <ul class="divide-y divide-default">
                 <li
-                  v-for="v in group.votes"
-                  :key="comboKey(v)"
+                  v-for="a in group.answers"
+                  :key="a.texture"
+                  class="flex items-center"
+                >
+                  <button
+                    type="button"
+                    class="min-w-0 flex-1 cursor-pointer px-1 py-1.5 text-left"
+                    title="Show it"
+                    @click="showAnswers(group.device, a.texture)"
+                  >
+                    <span
+                      class="block"
+                      :class="a.out ? 'text-dimmed line-through' : 'text-highlighted'"
+                    >{{ textureName(a.texture) }}</span>
+                    <span
+                      v-for="line in a.lines"
+                      :key="line"
+                      class="block text-muted"
+                    >{{ line }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="grid size-9 shrink-0 cursor-pointer place-items-center text-muted hover:text-highlighted"
+                    :aria-label="`Forget the answers about ${textureName(a.texture)}`"
+                    title="Forget, to be asked again"
+                    @click="forgetAnswers(group.device, a.texture)"
+                  >
+                    <UIcon
+                      name="i-lucide-x"
+                      class="size-4"
+                    />
+                  </button>
+                </li>
+                <li
+                  v-for="v in group.combos"
+                  :key="voteKey(v)"
                   class="flex items-center"
                   :class="comboKey(v) === comboId ? 'bg-elevated' : ''"
                 >

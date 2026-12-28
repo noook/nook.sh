@@ -351,9 +351,8 @@ const baduk: Texture = {
 
 const maehwa: Texture = {
   id: 'maehwa',
-  screen: true,
   name: 'Plum branches',
-  note: '매화 growing in from the edges: buds first, square blossoms at the tips. Grows once.',
+  note: '매화 growing in from both sides, all the way down: buds, square blossoms, a few loose petals. Grows once.',
   moving: true,
   inert: true,
   keeps: true,
@@ -362,11 +361,15 @@ const maehwa: Texture = {
     type Tip = { x: number, y: number, a: number, depth: number }
     type Mark
       = | { kind: 'twig', x1: number, y1: number, x2: number, y2: number, width: number }
-        | { kind: 'bud' | 'blossom', x: number, y: number, r: number, turn: number }
-    let tips: Tip[] | undefined
+        | { kind: 'bud' | 'blossom' | 'petal', x: number, y: number, r: number, turn: number }
+    let tips: Tip[] = []
+    let planted = 0
+    let left = Math.random() < 0.5
     const marks: Mark[] = []
     const paint = (s: Scene, m: Mark) => {
       const { ctx } = s
+      const y = m.kind === 'twig' ? m.y1 : m.y
+      if (y < s.top - 20 || y > s.bottom + 20) return
       if (m.kind === 'twig') {
         ctx.strokeStyle = rgba(s.ink, 0.17 * s.strength)
         ctx.lineWidth = m.width
@@ -380,8 +383,8 @@ const maehwa: Texture = {
       ctx.save()
       ctx.translate(m.x, m.y)
       ctx.rotate(m.turn)
-      if (m.kind === 'bud') {
-        ctx.fillStyle = rgba(s.accent, 0.3 * s.strength)
+      if (m.kind !== 'blossom') {
+        ctx.fillStyle = rgba(s.accent, (m.kind === 'bud' ? 0.3 : 0.2) * s.strength)
         ctx.fillRect(-m.r / 2, -m.r / 2, m.r, m.r)
       }
       else {
@@ -402,14 +405,21 @@ const maehwa: Texture = {
         for (const m of marks) paint(s, m)
       },
       draw(s) {
-        tips ??= [
-          { x: s.w + 5, y: s.h * (0.1 + Math.random() * 0.25), a: Math.PI, depth: 0 },
-          { x: -5, y: s.h * (0.55 + Math.random() * 0.3), a: 0, depth: 0 },
-          { x: s.w * (0.6 + Math.random() * 0.3), y: s.h + 5, a: -Math.PI / 2, depth: 0 },
-        ]
+        // A branch every so often down the page, from one side then the other,
+        // and more of them when the page turns out to be longer.
+        while (planted < s.h) {
+          const y = planted + 40 + Math.random() * 110
+          tips.push({ x: left ? -5 : s.w + 5, y, a: left ? 0.15 : Math.PI - 0.15, depth: 0 })
+          for (let i = 0; i < 5; i++) {
+            add(s, { kind: 'petal', x: Math.random() * s.w, y: planted + Math.random() * 190, r: 2 + Math.random() * 2, turn: Math.random() * 1.57 })
+          }
+          left = !left
+          planted += 190
+        }
         const grown: Tip[] = []
         for (const tip of tips) {
-          if (Math.random() < 0.45) {
+          // Those out of sight wait, to be seen growing.
+          if (tip.y < s.top - 100 || tip.y > s.bottom + 100 || Math.random() < 0.45) {
             grown.push(tip)
             continue
           }
@@ -419,15 +429,17 @@ const maehwa: Texture = {
           const y = tip.y + Math.sin(a) * len
           add(s, { kind: 'twig', x1: tip.x, y1: tip.y, x2: x, y2: y, width: Math.max(0.6, 3.6 * 0.91 ** tip.depth) })
           const depth = tip.depth + 1
-          const inside = x > -50 && x < s.w + 50 && y > -50 && y < s.h + 50
-          const keep = inside && depth < 34 && Math.random() < (depth < 14 ? 0.97 : 0.86)
+          const inside = x > -50 && x < s.w + 50
+          const keep = inside && depth < 36 && Math.random() < (depth < 16 ? 0.98 : 0.88)
           if (keep) grown.push({ x, y, a, depth })
-          if (keep && tips.length < 90 && Math.random() < 0.16) grown.push({ x, y, a: a + (Math.random() < 0.5 ? -1 : 1), depth: depth + 5 })
-          if (keep && depth > 8 && Math.random() < 0.09) {
+          if (keep && Math.random() < 0.17) grown.push({ x, y, a: a + (Math.random() < 0.5 ? -1 : 1), depth: depth + 5 })
+          if (keep && depth > 5 && Math.random() < 0.2) {
             const side = a + (Math.random() < 0.5 ? -1.57 : 1.57)
-            add(s, { kind: 'bud', x: x + Math.cos(side) * 3.5, y: y + Math.sin(side) * 3.5, r: 2.5 + Math.random(), turn: a })
+            const open = Math.random() < 0.35
+            const away = open ? 6 : 3.5
+            add(s, { kind: open ? 'blossom' : 'bud', x: x + Math.cos(side) * away, y: y + Math.sin(side) * away, r: open ? 2.4 + Math.random() * 1.6 : 2.5 + Math.random(), turn: a })
           }
-          if (!keep && inside) add(s, { kind: 'blossom', x, y, r: 2.6 + Math.random() * 1.8, turn: Math.random() * 1.57 })
+          if (!keep && inside) add(s, { kind: 'blossom', x, y, r: 2.8 + Math.random() * 2.2, turn: Math.random() * 1.57 })
         }
         tips = grown
       },
