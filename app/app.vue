@@ -4,7 +4,11 @@ import colors from 'tailwindcss/colors'
 const colorMode = useColorMode()
 const appConfig = useAppConfig()
 
-const color = computed(() => colorMode.value === 'dark' ? colors[appConfig.ui.colors.neutral as 'slate' | 'gray' | 'zinc' | 'neutral' | 'stone'][900] : 'white')
+const color = computed(() => {
+  if (colorMode.value === 'dark') return colors[appConfig.ui.colors.neutral as 'slate' | 'gray' | 'zinc' | 'neutral' | 'stone'][900]
+  // `--paper` in main.css
+  return appConfig.theme.preset === 'ink' ? '#f4f4f4' : '#f7f4ed'
+})
 const radius = computed(() => `:root { --ui-radius: ${appConfig.theme.radius}rem; }`)
 const blackAsPrimary = computed(() => appConfig.theme.blackAsPrimary ? `:root { --ui-primary: black; } .dark { --ui-primary: white; }` : ':root {}')
 
