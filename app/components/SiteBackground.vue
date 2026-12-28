@@ -9,7 +9,7 @@ const props = defineProps<{ driven?: boolean }>()
 
 const colorMode = useColorMode()
 const appConfig = useAppConfig()
-const { texture, strength, calm, motion, bolder, wander, glass, light, reducedMotion, narrow, wide, touch, device, current, idle, mode, rate, dress } = useBackground()
+const { texture, strength, calm, motion, bolder, wander, light, reducedMotion, narrow, wide, touch, device, current, idle, mode, rate, dress } = useBackground()
 
 if (!props.driven) {
   // Another one only if this one isn't wanted in the new colour mode.
@@ -204,7 +204,6 @@ useRafFn(() => {
 
 onMounted(restart)
 watch(mode, () => canvas.value && fit(canvas.value))
-watchEffect(() => document.documentElement.toggleAttribute('data-bg-glass', glass.value))
 const resized = useDebounceFn(resize, 200)
 useResizeObserver(() => document.body, resized)
 useEventListener('resize', resized)
@@ -251,15 +250,5 @@ useEventListener('click', (e: MouseEvent) => {
   to {
     transform: translate3d(0, calc(var(--bg-extra) * -1), 0);
   }
-}
-
-/* Lets the texture through the cards and placeholders, but not
-   through an article or what is in it. */
-html[data-bg-glass] main .bg-default:not(article, article *) {
-  background-color: color-mix(in oklab, var(--ui-bg) 45%, transparent);
-}
-
-html[data-bg-glass] main .bg-elevated:not(article, article *) {
-  background-color: color-mix(in oklab, var(--ui-bg-elevated) 45%, transparent);
 }
 </style>

@@ -13,8 +13,6 @@ export const useBackground = createGlobalState(() => {
   const bolder = ref(true)
   /** with no cursor to follow, a texture follows a point that drifts */
   const wander = ref(true)
-  /** the texture shows through the cards */
-  const glass = ref(false)
   const light = ref(false)
 
   const reducedMotion = usePreferredReducedMotion()
@@ -43,5 +41,5 @@ export const useBackground = createGlobalState(() => {
   /** how far down the drawing the pointer is, per pixel scrolled */
   const rate = () => scrolls.find(s => s.value === mode.value)?.rate ?? 0
 
-  return { texture, scroll, strength, calm, motion, bolder, wander, glass, light, reducedMotion, narrow, wide, touch, device, current, idle, canSlide, mode, rate, dress }
+  return { texture, scroll, strength, calm, motion, bolder, wander, light, reducedMotion, narrow, wide, touch, device, current, idle, canSlide, mode, rate, dress }
 })

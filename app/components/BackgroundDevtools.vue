@@ -13,15 +13,13 @@ const colorMode = useColorMode()
 const appConfig = useAppConfig()
 
 // The same refs the background is drawn from, remembered on this device.
-const { strength, calm, motion, scroll, bolder, wander, glass, light, reducedMotion, narrow, wide, touch, device, current, idle, canSlide, mode, texture, dress: settle } = useBackground()
+const { strength, calm, motion, scroll, bolder, wander, light, reducedMotion, narrow, wide, touch, device, current, idle, canSlide, mode, texture, dress: settle } = useBackground()
 useLocalStorage('nook-lab-strength', strength)
 useLocalStorage('nook-lab-calm', calm)
 useLocalStorage('nook-lab-motion', motion)
 useLocalStorage('nook-lab-scroll', scroll)
 useLocalStorage('nook-lab-bolder', bolder)
 useLocalStorage('nook-lab-wander', wander)
-// A new key: it used to be on by default on phones.
-useLocalStorage('nook-lab-see-through', glass)
 useLocalStorage('nook-lab-light', light)
 const options = canSlide ? scrolls : scrolls.filter(s => s.value !== 'slow')
 
@@ -80,9 +78,8 @@ function surprise() {
 // device, or to this texture, are left out.
 const combo = computed<Combo | undefined>(() => {
   if (!current.value) return
-  const on: Record<Switch, boolean> = {
+  const on: Partial<Record<Switch, boolean>> = {
     motion: motion.value && reducedMotion.value !== 'reduce',
-    glass: glass.value,
     bolder: narrow.value && bolder.value,
     wander: touch.value && wander.value && !idle.value,
     calm: wide.value && calm.value,
@@ -164,8 +161,7 @@ const forgetAnswers = (from: Device, texture: string) => {
   votes.value = votes.value.filter(v => !(v.about && v.device === from && v.texture === texture))
 }
 
-// Everything but the theme, which belongs to the visitor, and the see-through
-// cards, which are off unless asked for.
+// Everything but the theme, which belongs to the visitor.
 function wear(c: Combo) {
   drawn.value = c.texture
   strength.value = strengths.find(s => s.label === c.strength)!.value
@@ -190,7 +186,6 @@ function dress(id: string) {
 function show(v: Combo) {
   guided.value = false
   wear(v)
-  glass.value = v.on.includes('glass')
   choice.value = v.texture
   held = v.mode !== colorMode.value
   colorMode.preference = v.mode
@@ -472,14 +467,6 @@ onMounted(() => {
           This one is drawn for a single screen, so it stays pinned.
         </p>
         <div class="flex flex-wrap gap-x-4 gap-y-1 text-muted">
-          <label class="flex cursor-pointer items-center gap-1.5">
-            <input
-              v-model="glass"
-              type="checkbox"
-              class="accent-(--ui-primary)"
-            >
-            see-through cards
-          </label>
           <label
             v-if="narrow"
             class="flex cursor-pointer items-center gap-1.5"

@@ -8,6 +8,7 @@ const devices: Device[] = ['phone', 'tablet', 'desktop']
 /** the on/off settings */
 export const switches = {
   motion: 'motion',
+  // Gone, but older votes and links have it.
   glass: 'see-through cards',
   bolder: 'bolder',
   wander: 'drifting touch',
