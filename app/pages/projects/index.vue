@@ -94,7 +94,7 @@ function titleTransitionName(path: string) {
               </div>
               <div
                 v-else
-                class="aspect-video flex items-center justify-center bg-elevated"
+                class="aspect-video flex items-center justify-center bg-muted dark:bg-elevated"
               >
                 <UIcon
                   :name="project.type === 'code' ? 'lucide:code-2' : 'lucide:map-pin'"

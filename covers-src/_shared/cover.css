@@ -27,17 +27,17 @@
   --fs-caption: 32px;
 
   --accent: #58b760;
-  /* light: the darker sheet of the site's hanji paper, `--ui-bg-elevated` in
+  /* light: a slightly darker sheet of the site's hanji paper, `--ui-bg-muted` in
      app/assets/css/main.css: a cover stands out from the page and its card */
-  --bg: #eee9df;
+  --bg: #f2eee6;
   --surface: #fcfbf8;
-  --surface-2: #f0ece3;
+  --surface-2: #f6f4ef;
   --text: #1a1714;
   --muted: #665f54;
   --faint: #978e7e;
-  --rule: #dcd6ca;
-  --border: #dcd6ca;
-  --border-strong: #c5bdae;
+  --rule: #e0dbd0;
+  --border: #e0dbd0;
+  --border-strong: #c9c2b4;
 }
 :root[data-theme='dark'] {
   --bg: #0b0d0e;
