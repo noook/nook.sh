@@ -344,7 +344,7 @@ index 0000000000000000000000000000000000000000..cae393b038183d24e5c87f26b5202c64
 +++ b/dist/runtime/internal/prune.d.ts
 @@ -0,0 +1,27 @@
 +import type { DatabaseAdapter } from '@nuxt/content';
-+export declare const HEARTBEAT_ID = "heartbeat";
++export declare const HEARTBEAT_ID = "__nuxt_content_heartbeat__";
 +/** Heartbeat value of a prefix that is being pruned */
 +export declare const PRUNED = "pruned";
 +export declare function readHeartbeat(db: DatabaseAdapter, infoTable: string): Promise<string | undefined>;
@@ -376,10 +376,10 @@ index 0000000000000000000000000000000000000000..d1e56d635b647c61b1f2022f4e04f40b
 --- /dev/null
 +++ b/dist/runtime/internal/prune.js
 @@ -0,0 +1,47 @@
-+export const HEARTBEAT_ID = "heartbeat";
++export const HEARTBEAT_ID = "__nuxt_content_heartbeat__";
 +export const PRUNED = "pruned";
 +export async function readHeartbeat(db, infoTable) {
-+  const row = await db.first(`SELECT version FROM ${infoTable} WHERE id = ? AND "structureVersion" = ''`, [HEARTBEAT_ID]);
++  const row = await db.first(`SELECT version FROM ${infoTable} WHERE id = ?`, [HEARTBEAT_ID]);
 +  return row?.version;
 +}
 +export async function refreshHeartbeat(db, infoTable, now) {
