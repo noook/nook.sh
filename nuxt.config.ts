@@ -1,28 +1,18 @@
-// Every preview build shares the one preview D1 database (see
-// scripts/generate-wrangler-config.mjs), and @nuxt/content always names its
-// tables `_content_<collection>`. Two live previews therefore fight over the
-// same tables: each Worker isolate checks the content checksum once, then
-// trusts the tables for its whole lifetime, so whichever branch synced last
-// silently serves its content on every other preview URL too.
-//
-// patches/@nuxt__content@3.15.2.patch makes the table prefix configurable;
-// here each preview build gets its own prefix derived from its branch, so
-// every branch owns its own set of tables in the shared preview database.
-// Production (and any build outside Workers Builds) keeps the stock
-// `_content_` prefix, so the production database is untouched.
-//
-// Set here, at the top of the config, because @nuxt/content reads it while
-// loading content.config.ts, in this same process.
-//
 // A preview is a Workers Builds build of any branch but main. It is read from
 // WORKERS_CI_BRANCH, which Cloudflare injects into every build. An unknown
 // branch (local build, manual deploy) counts as production: drafts hidden.
 const branch = process.env.WORKERS_CI_BRANCH
 const isPreview = !!branch && branch !== 'main'
-if (isPreview) {
-  const slug = branch.toLowerCase().replace(/\W+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40)
-  process.env.NUXT_CONTENT_TABLE_PREFIX = `_preview_${slug}_`
-}
+
+// Every preview build shares the one preview D1 database (see
+// scripts/generate-wrangler-config.mjs), so each branch gets its own tables.
+// Those of branches without visits for 7 days are dropped by the other
+// previews. Production keeps the stock `_content_` prefix.
+//
+// `tablePrefix` comes from patches/@nuxt__content@3.17.0.patch, until
+// https://github.com/nuxt/content/pull/3927 is released.
+const previewPrefix = (branch: string) =>
+  `_preview_${branch.toLowerCase().replace(/[\W_]+/g, '_').slice(0, 40)}__`
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
@@ -93,6 +83,7 @@ export default defineNuxtConfig({
   // @nuxtjs/mdc's short default list (which has `yml` but not `yaml`).
   content: {
     build: { markdown: { highlight: { langs: ['json', 'yaml'] } } },
+    tablePrefix: isPreview ? previewPrefix(branch) : undefined,
   },
 
   // Baked at build time (not a runtime env read - Cloudflare Workers Builds

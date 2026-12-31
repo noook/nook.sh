@@ -1,0 +1,452 @@
+diff --git a/dist/module.d.mts b/dist/module.d.mts
+index 4136439cb9f3493aaa2bae5418ac5cef85064971..ba502f1c31584767b233c57663bba669531562c3 100644
+--- a/dist/module.d.mts
++++ b/dist/module.d.mts
+@@ -415,7 +415,7 @@ interface LocalDevelopmentDatabase {
+     insertDevelopmentCache(id: string, value: string, checksum: string): Promise<void>;
+     insertDevelopmentCacheBatch(entries: CacheEntry[]): Promise<void>;
+     deleteDevelopmentCache(id: string): Promise<void>;
+-    dropContentTables(): void;
++    dropContentTables(prefix: string, collections: string[]): Promise<void>;
+     exec(sql: string): void;
+     close(): void;
+     database?: Connector;
+@@ -554,6 +554,24 @@ interface ModuleOptions {
+      * @default { type: 'sqlite', filename: './contents.sqlite' }
+      */
+     database: D1DatabaseConfig | SqliteDatabaseConfig | PostgreSQLDatabaseConfig | LibSQLDatabaseConfig | PGliteDatabaseConfig;
++    /**
++     * Prefix of every table created in the database, to share one between several deployments.
++     * Only read at build time.
++     * @default '_content_'
++     */
++    tablePrefix?: string;
++    /**
++     * Drop the tables of the other `tablePrefix` in the database once unused for `maxAge`.
++     * Only affects deployments that have it enabled too.
++     * @default true with a custom `tablePrefix`, false otherwise
++     */
++    pruneUnusedPrefixes?: boolean | {
++        /**
++         * In seconds
++         * @default 604800 (7 days)
++         */
++        maxAge?: number;
++    };
+     /**
+      * Preview mode configuration
+      * @default {}
+@@ -712,6 +730,9 @@ interface RuntimeConfig {
+         database: D1DatabaseConfig | SqliteDatabaseConfig | PostgreSQLDatabaseConfig | PGliteDatabaseConfig | LibSQLDatabaseConfig;
+         localDatabase: SqliteDatabaseConfig | PGliteDatabaseConfig | LibSQLDatabaseConfig;
+         integrityCheck: boolean;
++        pruneUnusedPrefixes: false | {
++            maxAge: number;
++        };
+     };
+ }
+ interface PublicRuntimeConfig {
+diff --git a/dist/module.mjs b/dist/module.mjs
+index 47e6c4f89a8b81e233dfe94db255fdad3259a8bc..ef39f258d2cc07b9516e34873e7871a134f01391 100644
+--- a/dist/module.mjs
++++ b/dist/module.mjs
+@@ -396,10 +396,11 @@ async function getLocalDatabase(database, { connector, sqliteConnector } = {}) {
+       throw error;
+     }
+   };
+-  const dropContentTables = async () => {
+-    const tables = await db.prepare("SELECT name FROM sqlite_master WHERE type = ? AND name LIKE ?").all("table", "_content_%");
+-    for (const { name } of tables) {
+-      db.exec(`DROP TABLE ${name}`);
++  const dropContentTables = async (prefix, collections) => {
++    const previous = await db.prepare(`SELECT id FROM ${prefix}info`).all().catch(() => []);
++    const names = /* @__PURE__ */ new Set([...collections, ...previous.map(({ id }) => id.replace(/^checksum_/, ""))]);
++    for (const name of names) {
++      await db.exec(`DROP TABLE IF EXISTS ${prefix}${name}`);
+     }
+   };
+   return {
+@@ -1769,6 +1770,7 @@ const manifestTemplate = (manifest) => ({
+         null,
+         2
+       )}`,
++      `export const tablePrefix = ${JSON.stringify(options.manifest.tablePrefix)}`,
+       "",
+       "export default " + JSON.stringify(collectionsMeta, null, 2)
+     ].join("\n");
+@@ -2465,8 +2467,29 @@ function replaceComponentSchemas(property2) {
+   return property2;
+ }
+ 
+-function getTableName(name) {
+-  return `_content_${name}`;
++const DEFAULT_TABLE_PREFIX = "_content_";
++function resolveTablePrefix(prefix) {
++  if (!prefix) {
++    return DEFAULT_TABLE_PREFIX;
++  }
++  if (!/^[a-z_]\w*$/i.test(prefix)) {
++    throw new Error(`[@nuxt/content] Invalid \`tablePrefix\` "${prefix}": it must start with a letter or an underscore and only contain letters, digits and underscores.`);
++  }
++  return prefix;
++}
++const DEFAULT_PRUNE_MAX_AGE = 7 * 24 * 60 * 60;
++function resolvePruneUnusedPrefixes(tablePrefix, option = tablePrefix !== DEFAULT_TABLE_PREFIX) {
++  if (!option) {
++    return false;
++  }
++  const maxAge = option === true ? DEFAULT_PRUNE_MAX_AGE : option.maxAge ?? DEFAULT_PRUNE_MAX_AGE;
++  if (!Number.isFinite(maxAge) || maxAge < 60 * 60) {
++    throw new Error(`[@nuxt/content] Invalid \`pruneUnusedPrefixes.maxAge\` "${maxAge}": it must be a number of seconds, at least 3600 (one hour).`);
++  }
++  return { maxAge };
++}
++function getTableName(name, prefix = DEFAULT_TABLE_PREFIX) {
++  return `${prefix}${name}`;
+ }
+ function defineCollection(collection) {
+   let standardSchema = emptyStandardSchema;
+@@ -2499,7 +2522,7 @@ function defineCollectionSource(source) {
+     ...resolvedSource
+   };
+ }
+-function resolveCollection(name, collection) {
++function resolveCollection(name, collection, tablePrefix) {
+   if (/^[a-z_]\w*$/i.test(name) === false) {
+     logger.warn([
+       `Collection name "${name}" is invalid. Collection names must be valid JavaScript identifiers. This collection will be ignored.`
+@@ -2510,11 +2533,11 @@ function resolveCollection(name, collection) {
+     ...collection,
+     name,
+     type: collection.type || "page",
+-    tableName: getTableName(name),
++    tableName: getTableName(name, tablePrefix),
+     private: name === "info"
+   };
+ }
+-function resolveCollections(collections) {
++function resolveCollections(collections, tablePrefix) {
+   collections.info = {
+     type: "data",
+     source: void 0,
+@@ -2522,7 +2545,7 @@ function resolveCollections(collections) {
+     extendedSchema: infoStandardSchema,
+     fields: {}
+   };
+-  return Object.entries(collections).map(([name, collection]) => resolveCollection(name, collection)).filter(Boolean);
++  return Object.entries(collections).map(([name, collection]) => resolveCollection(name, collection, tablePrefix)).filter(Boolean);
+ }
+ function resolveSource(source) {
+   if (!source) {
+@@ -2634,8 +2657,10 @@ function generateCollectionInsert(collection, data) {
+     hash: valuesHash
+   };
+ }
+-function generateIndexName(collectionName, columns) {
+-  const base = `idx_${collectionName}_${columns.join("_")}`;
++function generateIndexName(collection, index) {
++  const prefix = collection.tableName.slice(0, -collection.name.length);
++  const name = index.name || `idx_${collection.name}_${index.columns.join("_")}`;
++  const base = prefix === DEFAULT_TABLE_PREFIX ? name : `${prefix}${name}`;
+   if (base.length > 63) {
+     const hashSuffix = hash(base).slice(0, 8);
+     return base.slice(0, 54) + "_" + hashSuffix;
+@@ -2657,7 +2682,7 @@ function generateCollectionIndexStatements(collection) {
+       );
+       continue;
+     }
+-    const indexName = index.name || generateIndexName(collection.name, index.columns);
++    const indexName = generateIndexName(collection, index);
+     const quotedColumns = index.columns.map((col) => `"${col}"`).join(", ");
+     const uniqueKeyword = index.unique ? "UNIQUE " : "";
+     const statement = `CREATE ${uniqueKeyword}INDEX IF NOT EXISTS ${indexName} ON ${collection.tableName} (${quotedColumns});`;
+@@ -2789,8 +2814,9 @@ async function loadContentConfig(nuxt, options) {
+   if (hasNuxtModule("nuxt-studio", nuxt || useNuxt())) {
+     resolveStudioCollection(nuxt, finalCollectionsConfig);
+   }
+-  const collections = resolveCollections(finalCollectionsConfig);
+-  return { collections };
++  const tablePrefix = resolveTablePrefix(options?.tablePrefix);
++  const collections = resolveCollections(finalCollectionsConfig, tablePrefix);
++  return { collections, tablePrefix };
+ }
+ 
+ async function configureMDCModule(contentOptions, nuxt) {
+@@ -3002,7 +3028,7 @@ const nuxthub = definePreset({
+     if (!nuxt.options.dev && hubConfig.db?.applyMigrationsDuringBuild && isRemoteDatabase) {
+       await mkdir(resolve(nitroConfig.rootDir, hubConfig.dir, "db/queries"), { recursive: true });
+       let i = 1;
+-      let dump = "DROP TABLE IF EXISTS _content_info;";
++      let dump = `DROP TABLE IF EXISTS ${getTableName("info", options.manifest.tablePrefix)};`;
+       const dumpFiles = [];
+       Object.values(options.manifest.dump).forEach((value) => {
+         value.forEach((line) => {
+@@ -3253,11 +3279,13 @@ const module$1 = defineNuxtModule({
+       checksum: {},
+       dump: {},
+       components: [],
+-      collections: []
++      collections: [],
++      tablePrefix: ""
+     };
+     await initiateValidatorsContext();
+-    const { collections } = await loadContentConfig(nuxt, options);
++    const { collections, tablePrefix } = await loadContentConfig(nuxt, options);
+     manifest.collections = collections;
++    manifest.tablePrefix = tablePrefix;
+     nuxt.options.vite.optimizeDeps = defu$1(nuxt.options.vite.optimizeDeps, {
+       exclude: ["@sqlite.org/sqlite-wasm"]
+     });
+@@ -3369,7 +3397,8 @@ const module$1 = defineNuxtModule({
+         version,
+         database: options.database,
+         localDatabase: options._localDatabase,
+-        integrityCheck: true
++        integrityCheck: true,
++        pruneUnusedPrefixes: resolvePruneUnusedPrefixes(tablePrefix, options.pruneUnusedPrefixes)
+       };
+     });
+     if (nuxt.options._prepare) {
+@@ -3418,7 +3447,7 @@ async function processCollectionItems(nuxt, collections, options) {
+   let cachedFilesCount = 0;
+   let parsedFilesCount = 0;
+   const usedComponents = [];
+-  db.dropContentTables();
++  await db.dropContentTables(resolveTablePrefix(options.tablePrefix), collections.map((c) => c.name));
+   for await (const collection of collections) {
+     if (collection.name === "info") {
+       continue;
+diff --git a/dist/runtime/internal/collection.js b/dist/runtime/internal/collection.js
+index 7ca81207d2bbd22fd9793d3e9e46a01e0a4bbe1c..8cbf49d0b3783c402a67f89f8714f440c1f23936 100644
+--- a/dist/runtime/internal/collection.js
++++ b/dist/runtime/internal/collection.js
+@@ -1,4 +1,4 @@
+-import contentManifest from "#content/manifest";
++import contentManifest, { tables } from "#content/manifest";
+ export function refineContentFields(sql, doc) {
+   const fields = findCollectionFields(sql);
+   const item = { ...doc };
+@@ -22,9 +22,13 @@ function findCollectionFields(sql) {
+   if (!table) {
+     return {};
+   }
+-  const info = contentManifest[getCollectionName(table[1])];
++  const collection = getCollectionName(table[1]);
++  if (!collection) {
++    return {};
++  }
++  const info = contentManifest[collection];
+   return info?.fields || {};
+ }
+ function getCollectionName(table) {
+-  return table.replace(/^_content_/, "");
++  return Object.keys(tables).find((name) => tables[name] === table);
+ }
+diff --git a/dist/runtime/internal/database.server.js b/dist/runtime/internal/database.server.js
+index bc2bf9d94c7883088167f9d6aeb2c9bed7b6da82..ac63dbfc699073d0f03e3bb8a86370ab3bc6696f 100644
+--- a/dist/runtime/internal/database.server.js
++++ b/dist/runtime/internal/database.server.js
+@@ -3,6 +3,7 @@ import { decode } from "ufo";
+ import { decompressSQLDump } from "./dump.js";
+ import { fetchDatabase } from "./api.js";
+ import { refineContentFields } from "./collection.js";
++import { listTables, pruneUnusedPrefixes, refreshHeartbeat } from "./prune.js";
+ import { tables, checksums, checksumsStructure } from "#content/manifest";
+ import localAdapter from "#content/local-adapter";
+ import { serverFetchContent } from "#content/server-fetch";
+@@ -52,6 +53,21 @@ export default async function loadDatabaseAdapter(config) {
+ const checkDatabaseIntegrity = /* @__PURE__ */ new Map();
+ const integrityCheckPromise = /* @__PURE__ */ new Map();
+ export async function checkAndImportDatabaseIntegrity(event, collection, config) {
++  if (!shouldMaintainSharedDatabase(config)) {
++    await maintenance;
++    return _checkAndImportDatabaseIntegrityCached(event, collection, config);
++  }
++  maintenance = reclaimTablesIfPruned(config).catch((error) => {
++    nextMaintenanceAt = 0;
++    console.warn("[@nuxt/content] Failed to check whether the content tables were pruned", error);
++  });
++  await maintenance;
++  await _checkAndImportDatabaseIntegrityCached(event, collection, config);
++  await heartbeatAndPrune(config).catch((error) => {
++    console.warn("[@nuxt/content] Failed to prune unused table prefixes", error);
++  });
++}
++async function _checkAndImportDatabaseIntegrityCached(event, collection, config) {
+   if (checkDatabaseIntegrity.get(collection) !== false) {
+     checkDatabaseIntegrity.set(collection, false);
+     if (!integrityCheckPromise.has(collection)) {
+@@ -122,6 +138,56 @@ async function _checkAndImportDatabaseIntegrity(event, collection, integrityVers
+   const after = await db2.first(`SELECT version FROM ${tables.info} WHERE id = ?`, [`checksum_${collection}`]).catch(() => ({ version: "" }));
+   return after?.version === integrityVersion;
+ }
++let nextMaintenanceAt = 0;
++let maintenance;
++function shouldMaintainSharedDatabase(config) {
++  const prune = config.pruneUnusedPrefixes;
++  if (!prune || import.meta.dev || ["nitro-prerender", "nitro-dev"].includes(import.meta.preset)) {
++    return false;
++  }
++  const now = Date.now();
++  if (now < nextMaintenanceAt) {
++    return false;
++  }
++  nextMaintenanceAt = now + Math.min(60 * 60 * 1e3, prune.maxAge * 1e3 / 4);
++  return true;
++}
++async function reclaimTablesIfPruned(config) {
++  const db2 = await loadDatabaseAdapter(config);
++  const existing = await listTables(db2, config.database.type);
++  if (existing.has(tables.info.toLowerCase())) {
++    if (await refreshHeartbeat(db2, tables.info, Date.now())) {
++      for (const collection of Object.keys(tables)) {
++        if (!existing.has(tables[collection].toLowerCase())) {
++          await db2.exec(`DELETE FROM ${tables.info} WHERE id = ? AND ready = true`, [`checksum_${collection}`]);
++          checkDatabaseIntegrity.delete(collection);
++          integrityCheckPromise.delete(collection);
++        }
++      }
++      return;
++    }
++    await db2.exec(`DROP TABLE IF EXISTS ${tables.info}`);
++  }
++  checkDatabaseIntegrity.clear();
++  integrityCheckPromise.clear();
++}
++async function heartbeatAndPrune(config) {
++  const db2 = await loadDatabaseAdapter(config);
++  const now = Date.now();
++  if (!await refreshHeartbeat(db2, tables.info, now)) {
++    nextMaintenanceAt = 0;
++    return;
++  }
++  const dropped = await pruneUnusedPrefixes(db2, {
++    infoTable: tables.info,
++    maxAge: config.pruneUnusedPrefixes.maxAge * 1e3,
++    now,
++    databaseType: config.database.type
++  });
++  if (dropped.length) {
++    console.info(`[@nuxt/content] Dropped the tables of unused table prefixes: ${dropped.join(", ")}`);
++  }
++}
+ const REQUEST_TIMEOUT = 90;
+ async function waitUntilDatabaseIsReady(db2, collection) {
+   let iterationCount = 0;
+diff --git a/dist/runtime/internal/prune.d.ts b/dist/runtime/internal/prune.d.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..cae393b038183d24e5c87f26b5202c64c767d97b
+--- /dev/null
++++ b/dist/runtime/internal/prune.d.ts
+@@ -0,0 +1,27 @@
++import type { DatabaseAdapter } from '@nuxt/content';
++export declare const HEARTBEAT_ID = "heartbeat";
++/** Heartbeat value of a prefix that is being pruned */
++export declare const PRUNED = "pruned";
++export declare function readHeartbeat(db: DatabaseAdapter, infoTable: string): Promise<string | undefined>;
++/**
++ * Refresh the heartbeat, unless another deployment is pruning this prefix.
++ * @returns `false` when the prefix is being pruned
++ */
++export declare function refreshHeartbeat(db: DatabaseAdapter, infoTable: string, now: number): Promise<boolean>;
++export interface PruneOptions {
++    /** Info table of the current deployment, never pruned */
++    infoTable: string;
++    /** In milliseconds */
++    maxAge: number;
++    now: number;
++    databaseType: string;
++    /** Maximum number of prefixes to prune in one run */
++    limit?: number;
++}
++/**
++ * Drop the tables of the prefixes whose heartbeat is older than `maxAge`.
++ * @returns the dropped tables
++ */
++export declare function pruneUnusedPrefixes(db: DatabaseAdapter, { infoTable, maxAge, now, databaseType, limit }: PruneOptions): Promise<string[]>;
++/** Lowercased: Postgres folds unquoted table names, SQLite ignores their case */
++export declare function listTables(db: DatabaseAdapter, databaseType: string): Promise<Set<string>>;
+diff --git a/dist/runtime/internal/prune.js b/dist/runtime/internal/prune.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..d0d43862c0033c6a65203768414d135236a6a889
+--- /dev/null
++++ b/dist/runtime/internal/prune.js
+@@ -0,0 +1,47 @@
++export const HEARTBEAT_ID = "heartbeat";
++export const PRUNED = "pruned";
++export async function readHeartbeat(db, infoTable) {
++  const row = await db.first(`SELECT version FROM ${infoTable} WHERE id = ?`, [HEARTBEAT_ID]);
++  return row?.version;
++}
++export async function refreshHeartbeat(db, infoTable, now) {
++  await db.exec(
++    `INSERT INTO ${infoTable} ("id", "version", "structureVersion", "ready") VALUES (?, ?, '', true) ON CONFLICT ("id") DO UPDATE SET "version" = excluded."version" WHERE ${infoTable}."version" <> ?`,
++    [HEARTBEAT_ID, String(now), PRUNED]
++  );
++  return await readHeartbeat(db, infoTable) !== PRUNED;
++}
++export async function pruneUnusedPrefixes(db, { infoTable, maxAge, now, databaseType, limit = 5 }) {
++  const tables = await listTables(db, databaseType);
++  const dropped = [];
++  let pruned = 0;
++  for (const candidate of tables) {
++    if (pruned >= limit) {
++      break;
++    }
++    if (candidate === infoTable.toLowerCase() || !/^\w*info$/.test(candidate)) {
++      continue;
++    }
++    const heartbeat = await readHeartbeat(db, candidate).catch(() => void 0);
++    if (!heartbeat || heartbeat !== PRUNED && !(now - Number(heartbeat) > maxAge)) {
++      continue;
++    }
++    await db.exec(`UPDATE ${candidate} SET "version" = ? WHERE id = ? AND "version" = ?`, [PRUNED, HEARTBEAT_ID, heartbeat]);
++    const prefix = candidate.slice(0, -"info".length);
++    const rows = await db.all(`SELECT id FROM ${candidate} WHERE id <> ?`, [HEARTBEAT_ID]);
++    const collectionTables = rows.map((row) => prefix + row.id.replace(/^checksum_/, "").toLowerCase()).filter((table) => tables.has(table));
++    pruned++;
++    for (const table of [...collectionTables, candidate]) {
++      if (await readHeartbeat(db, candidate).catch(() => void 0) !== PRUNED) {
++        break;
++      }
++      await db.exec(`DROP TABLE IF EXISTS ${table}`);
++      dropped.push(table);
++    }
++  }
++  return dropped;
++}
++export async function listTables(db, databaseType) {
++  const rows = ["postgres", "postgresql", "pglite"].includes(databaseType) ? await db.all("SELECT table_name AS name FROM information_schema.tables WHERE table_schema = current_schema()") : await db.all("SELECT name FROM sqlite_master WHERE type = 'table'");
++  return new Set(rows.map((row) => row.name.toLowerCase()));
++}
+diff --git a/dist/runtime/internal/security.js b/dist/runtime/internal/security.js
+index d002b7fbc39a9e54eab31894809d39db13ea450c..ab32e8410ff93503970698f42fe461f45db8bcd9 100644
+--- a/dist/runtime/internal/security.js
++++ b/dist/runtime/internal/security.js
+@@ -1,3 +1,4 @@
++import { tables, tablePrefix } from "#content/manifest";
+ const SQL_COUNT_REGEX = /^COUNT\((DISTINCT )?([a-z_]\w+|\*)\) as count$/i;
+ export const MAX_SQL_QUERY_LENGTH = 1e5;
+ export const MAX_LIKE_PATTERN_LENGTH = 128;
+@@ -73,6 +74,9 @@ function parseSelectQuery(sql) {
+   }
+   return { select, from, where, orderBy, order, limit, offset };
+ }
++function getCollectionNameFromTable(table) {
++  return Object.keys(tables).find((name) => tables[name] === table) ?? (table.startsWith(tablePrefix) ? table.slice(tablePrefix.length) : table);
++}
+ export function assertSafeQuery(sql, collection) {
+   if (!sql) {
+     throw new Error("Invalid query: Query cannot be empty");
+@@ -97,9 +101,8 @@ export function assertSafeQuery(sql, collection) {
+   } else if (!columns.every((column) => column.match(/^"[a-z_]\w+"$/i))) {
+     throw new Error("Invalid query: Multiple columns must be properly quoted and alphanumeric");
+   }
+-  if (from !== `_content_${collection}`) {
+-    const collection2 = String(from || "").replace(/^_content_/, "");
+-    throw new Error(`Invalid query: Collection '${collection2}' does not exist`);
++  if (!from || from !== tables[collection]) {
++    throw new Error(`Invalid query: Collection '${getCollectionNameFromTable(String(from || ""))}' does not exist`);
+   }
+   if (where && !isBuilderWhere(where)) {
+     throw new Error("Invalid query: WHERE clause must match the query builder syntax");
