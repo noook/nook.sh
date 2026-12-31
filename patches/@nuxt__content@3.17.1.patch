@@ -47,10 +47,10 @@ index 4136439cb9f3493aaa2bae5418ac5cef85064971..ba502f1c31584767b233c57663bba669
  }
  interface PublicRuntimeConfig {
 diff --git a/dist/module.mjs b/dist/module.mjs
-index 47e6c4f89a8b81e233dfe94db255fdad3259a8bc..ef39f258d2cc07b9516e34873e7871a134f01391 100644
+index 2bba4b6a6e916c943823fe65eb32138381f884e3..d243e5738f5e01df4fbad7c96ceabf7f65e2dc22 100644
 --- a/dist/module.mjs
 +++ b/dist/module.mjs
-@@ -396,10 +396,11 @@ async function getLocalDatabase(database, { connector, sqliteConnector } = {}) {
+@@ -411,10 +411,11 @@ async function getLocalDatabase(database, { connector, sqliteConnector } = {}) {
        throw error;
      }
    };
@@ -66,7 +66,7 @@ index 47e6c4f89a8b81e233dfe94db255fdad3259a8bc..ef39f258d2cc07b9516e34873e7871a1
      }
    };
    return {
-@@ -1769,6 +1770,7 @@ const manifestTemplate = (manifest) => ({
+@@ -1786,6 +1787,7 @@ const manifestTemplate = (manifest) => ({
          null,
          2
        )}`,
@@ -74,7 +74,7 @@ index 47e6c4f89a8b81e233dfe94db255fdad3259a8bc..ef39f258d2cc07b9516e34873e7871a1
        "",
        "export default " + JSON.stringify(collectionsMeta, null, 2)
      ].join("\n");
-@@ -2465,8 +2467,29 @@ function replaceComponentSchemas(property2) {
+@@ -2482,8 +2484,29 @@ function replaceComponentSchemas(property2) {
    return property2;
  }
  
@@ -106,7 +106,7 @@ index 47e6c4f89a8b81e233dfe94db255fdad3259a8bc..ef39f258d2cc07b9516e34873e7871a1
  }
  function defineCollection(collection) {
    let standardSchema = emptyStandardSchema;
-@@ -2499,7 +2522,7 @@ function defineCollectionSource(source) {
+@@ -2516,7 +2539,7 @@ function defineCollectionSource(source) {
      ...resolvedSource
    };
  }
@@ -115,7 +115,7 @@ index 47e6c4f89a8b81e233dfe94db255fdad3259a8bc..ef39f258d2cc07b9516e34873e7871a1
    if (/^[a-z_]\w*$/i.test(name) === false) {
      logger.warn([
        `Collection name "${name}" is invalid. Collection names must be valid JavaScript identifiers. This collection will be ignored.`
-@@ -2510,11 +2533,11 @@ function resolveCollection(name, collection) {
+@@ -2527,11 +2550,11 @@ function resolveCollection(name, collection) {
      ...collection,
      name,
      type: collection.type || "page",
@@ -129,7 +129,7 @@ index 47e6c4f89a8b81e233dfe94db255fdad3259a8bc..ef39f258d2cc07b9516e34873e7871a1
    collections.info = {
      type: "data",
      source: void 0,
-@@ -2522,7 +2545,7 @@ function resolveCollections(collections) {
+@@ -2539,7 +2562,7 @@ function resolveCollections(collections) {
      extendedSchema: infoStandardSchema,
      fields: {}
    };
@@ -138,20 +138,20 @@ index 47e6c4f89a8b81e233dfe94db255fdad3259a8bc..ef39f258d2cc07b9516e34873e7871a1
  }
  function resolveSource(source) {
    if (!source) {
-@@ -2634,8 +2657,10 @@ function generateCollectionInsert(collection, data) {
-     hash: valuesHash
-   };
+@@ -2656,8 +2679,10 @@ function generateCollectionInsert(collection, data) {
+   ];
+   return { queries, hash: valuesHash };
  }
 -function generateIndexName(collectionName, columns) {
 -  const base = `idx_${collectionName}_${columns.join("_")}`;
 +function generateIndexName(collection, index) {
 +  const prefix = collection.tableName.slice(0, -collection.name.length);
 +  const name = index.name || `idx_${collection.name}_${index.columns.join("_")}`;
-+  const base = prefix === DEFAULT_TABLE_PREFIX ? name : `${prefix}${name}`;
++  const base = prefix === DEFAULT_TABLE_PREFIX ? name : `${name}${prefix}`;
    if (base.length > 63) {
      const hashSuffix = hash(base).slice(0, 8);
      return base.slice(0, 54) + "_" + hashSuffix;
-@@ -2657,7 +2682,7 @@ function generateCollectionIndexStatements(collection) {
+@@ -2677,7 +2702,7 @@ function generateCollectionIndexStatements(collection) {
        );
        continue;
      }
@@ -160,7 +160,7 @@ index 47e6c4f89a8b81e233dfe94db255fdad3259a8bc..ef39f258d2cc07b9516e34873e7871a1
      const quotedColumns = index.columns.map((col) => `"${col}"`).join(", ");
      const uniqueKeyword = index.unique ? "UNIQUE " : "";
      const statement = `CREATE ${uniqueKeyword}INDEX IF NOT EXISTS ${indexName} ON ${collection.tableName} (${quotedColumns});`;
-@@ -2789,8 +2814,9 @@ async function loadContentConfig(nuxt, options) {
+@@ -2809,8 +2834,9 @@ async function loadContentConfig(nuxt, options) {
    if (hasNuxtModule("nuxt-studio", nuxt || useNuxt())) {
      resolveStudioCollection(nuxt, finalCollectionsConfig);
    }
@@ -172,7 +172,7 @@ index 47e6c4f89a8b81e233dfe94db255fdad3259a8bc..ef39f258d2cc07b9516e34873e7871a1
  }
  
  async function configureMDCModule(contentOptions, nuxt) {
-@@ -3002,7 +3028,7 @@ const nuxthub = definePreset({
+@@ -3022,7 +3048,7 @@ const nuxthub = definePreset({
      if (!nuxt.options.dev && hubConfig.db?.applyMigrationsDuringBuild && isRemoteDatabase) {
        await mkdir(resolve(nitroConfig.rootDir, hubConfig.dir, "db/queries"), { recursive: true });
        let i = 1;
@@ -181,7 +181,7 @@ index 47e6c4f89a8b81e233dfe94db255fdad3259a8bc..ef39f258d2cc07b9516e34873e7871a1
        const dumpFiles = [];
        Object.values(options.manifest.dump).forEach((value) => {
          value.forEach((line) => {
-@@ -3253,11 +3279,13 @@ const module$1 = defineNuxtModule({
+@@ -3233,11 +3259,13 @@ const module$1 = defineNuxtModule({
        checksum: {},
        dump: {},
        components: [],
@@ -194,10 +194,10 @@ index 47e6c4f89a8b81e233dfe94db255fdad3259a8bc..ef39f258d2cc07b9516e34873e7871a1
 +    const { collections, tablePrefix } = await loadContentConfig(nuxt, options);
      manifest.collections = collections;
 +    manifest.tablePrefix = tablePrefix;
-     nuxt.options.vite.optimizeDeps = defu$1(nuxt.options.vite.optimizeDeps, {
+     nuxt.options.vite.optimizeDeps = defu(nuxt.options.vite.optimizeDeps, {
        exclude: ["@sqlite.org/sqlite-wasm"]
      });
-@@ -3369,7 +3397,8 @@ const module$1 = defineNuxtModule({
+@@ -3349,7 +3377,8 @@ const module$1 = defineNuxtModule({
          version,
          database: options.database,
          localDatabase: options._localDatabase,
@@ -207,7 +207,7 @@ index 47e6c4f89a8b81e233dfe94db255fdad3259a8bc..ef39f258d2cc07b9516e34873e7871a1
        };
      });
      if (nuxt.options._prepare) {
-@@ -3418,7 +3447,7 @@ async function processCollectionItems(nuxt, collections, options) {
+@@ -3398,7 +3427,7 @@ async function processCollectionItems(nuxt, collections, options) {
    let cachedFilesCount = 0;
    let parsedFilesCount = 0;
    const usedComponents = [];
@@ -243,7 +243,7 @@ index 7ca81207d2bbd22fd9793d3e9e46a01e0a4bbe1c..8cbf49d0b3783c402a67f89f8714f440
 +  return Object.keys(tables).find((name) => tables[name] === table);
  }
 diff --git a/dist/runtime/internal/database.server.js b/dist/runtime/internal/database.server.js
-index bc2bf9d94c7883088167f9d6aeb2c9bed7b6da82..ac63dbfc699073d0f03e3bb8a86370ab3bc6696f 100644
+index 4e8c1a978966d73970d97cf40ee097651e735821..4829b3bd20e0b73deea78a64d26e8e1398b326d2 100644
 --- a/dist/runtime/internal/database.server.js
 +++ b/dist/runtime/internal/database.server.js
 @@ -3,6 +3,7 @@ import { decode } from "ufo";
@@ -254,17 +254,21 @@ index bc2bf9d94c7883088167f9d6aeb2c9bed7b6da82..ac63dbfc699073d0f03e3bb8a86370ab
  import { tables, checksums, checksumsStructure } from "#content/manifest";
  import localAdapter from "#content/local-adapter";
  import { serverFetchContent } from "#content/server-fetch";
-@@ -52,6 +53,21 @@ export default async function loadDatabaseAdapter(config) {
+@@ -52,6 +53,25 @@ export default async function loadDatabaseAdapter(config) {
  const checkDatabaseIntegrity = /* @__PURE__ */ new Map();
  const integrityCheckPromise = /* @__PURE__ */ new Map();
  export async function checkAndImportDatabaseIntegrity(event, collection, config) {
 +  if (!shouldMaintainSharedDatabase(config)) {
-+    await maintenance;
++    if (maintenance) {
++      await maintenance;
++    }
 +    return _checkAndImportDatabaseIntegrityCached(event, collection, config);
 +  }
 +  maintenance = reclaimTablesIfPruned(config).catch((error) => {
 +    nextMaintenanceAt = 0;
 +    console.warn("[@nuxt/content] Failed to check whether the content tables were pruned", error);
++  }).then(() => {
++    maintenance = void 0;
 +  });
 +  await maintenance;
 +  await _checkAndImportDatabaseIntegrityCached(event, collection, config);
@@ -276,7 +280,7 @@ index bc2bf9d94c7883088167f9d6aeb2c9bed7b6da82..ac63dbfc699073d0f03e3bb8a86370ab
    if (checkDatabaseIntegrity.get(collection) !== false) {
      checkDatabaseIntegrity.set(collection, false);
      if (!integrityCheckPromise.has(collection)) {
-@@ -122,6 +138,56 @@ async function _checkAndImportDatabaseIntegrity(event, collection, integrityVers
+@@ -124,6 +144,56 @@ async function _checkAndImportDatabaseIntegrity(event, collection, integrityVers
    const after = await db2.first(`SELECT version FROM ${tables.info} WHERE id = ?`, [`checksum_${collection}`]).catch(() => ({ version: "" }));
    return after?.version === integrityVersion;
  }
@@ -368,14 +372,14 @@ index 0000000000000000000000000000000000000000..cae393b038183d24e5c87f26b5202c64
 +export declare function listTables(db: DatabaseAdapter, databaseType: string): Promise<Set<string>>;
 diff --git a/dist/runtime/internal/prune.js b/dist/runtime/internal/prune.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..d0d43862c0033c6a65203768414d135236a6a889
+index 0000000000000000000000000000000000000000..d1e56d635b647c61b1f2022f4e04f40b689b7492
 --- /dev/null
 +++ b/dist/runtime/internal/prune.js
 @@ -0,0 +1,47 @@
 +export const HEARTBEAT_ID = "heartbeat";
 +export const PRUNED = "pruned";
 +export async function readHeartbeat(db, infoTable) {
-+  const row = await db.first(`SELECT version FROM ${infoTable} WHERE id = ?`, [HEARTBEAT_ID]);
++  const row = await db.first(`SELECT version FROM ${infoTable} WHERE id = ? AND "structureVersion" = ''`, [HEARTBEAT_ID]);
 +  return row?.version;
 +}
 +export async function refreshHeartbeat(db, infoTable, now) {

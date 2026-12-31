@@ -9,7 +9,7 @@ const isPreview = !!branch && branch !== 'main'
 // Those of branches without visits for 7 days are dropped by the other
 // previews. Production keeps the stock `_content_` prefix.
 //
-// `tablePrefix` comes from patches/@nuxt__content@3.17.0.patch, until
+// `tablePrefix` comes from patches/@nuxt__content@3.17.1.patch, until
 // https://github.com/nuxt/content/pull/3927 is released.
 const previewPrefix = (branch: string) =>
   `_preview_${branch.toLowerCase().replace(/[\W_]+/g, '_').slice(0, 40)}__`

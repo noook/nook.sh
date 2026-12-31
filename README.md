@@ -176,7 +176,7 @@ and every preview URL serves whichever branch synced last. Production keeps
 `_content_`. Tables of a branch without visits for 7 days are dropped by the
 other previews, and imported again if it gets a visit.
 
-`tablePrefix` comes from `patches/@nuxt__content@3.17.0.patch`, a copy of
+`tablePrefix` comes from `patches/@nuxt__content@3.17.1.patch`, a copy of
 [nuxt/content#3927](https://github.com/nuxt/content/pull/3927). Once it is
 released, bump `@nuxt/content` and delete the patch.
 
